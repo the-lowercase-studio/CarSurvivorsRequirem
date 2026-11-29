@@ -26,6 +26,7 @@ It is not responsible for:
   - Assets/Scripts/Enemies/Base/EnemyCollisionsController.cs
   - Assets/Scripts/LayerMasks/EntityLayers.cs
   - Assets/Scripts/LayerMasks/TerrainLayers.cs
+  - Assets/Scripts/LayerMasks/Constants/LayerMaskConstants.cs
   - Assets/Scripts/Volumes/DeathVolume.cs
   - Assets/Scripts/Skills/PlayerSkills/Saw/SawBlade.cs
   - Assets/Scripts/Skills/PlayerSkills/LandmineTrap/Landmine.cs
@@ -34,25 +35,25 @@ It is not responsible for:
   - Assets/Scripts/LevelSystem/Exp/ExpParticle.cs
 - Designer-authored data:
   - Physics collision matrix settings in Unity Project Settings (`Physics.matrix`).
-  - Layer assignments on prefabs and scene geometry ("Enemy", "Player", "Impassable", "RoughTerrain", "Ground").
+  - ProjectSettings/TagManager.asset defines the layers, including Drone at index 19.
+  - Assets/Prefabs/Skills/Drone/Drone.prefab uses a trigger capsule on the Drone layer.
   - Trigger colliders configured on enemy objects, player vehicles, weapons, and pickup items.
 - Related docs:
   - .agents/context/game-systems/enemies-system.md
   - .agents/context/game-systems/player-system.md
   - .agents/context/game-systems/health-system.md
-  - .agents/context/game-systems/projectiles-system.md
+  - .agents/context/game-systems/skills-system.md
+  - .agents/context/game-systems/drone-skill-system.md
   - .agents/context/game-systems/interactables-system.md
-  - .agents/context/game-systems/grid-system.md
-  - .agents/context/game-systems/flow-field-system.md
+  - .agents/context/game-systems/navigation-system.md
   - .agents/context/project-coding-standards.md
 
 ## Architecture and Data Flow
 
 - Core components:
-  - `EntityLayers`: Static helper caching `LayerMask` instances for "Enemy", "Player", and `All` ("Enemy" + "Player") via `LayerMask.GetMask(...)`.
-  - `TerrainLayers`: Static helper caching `LayerMask` instances for "Impassable", "RoughTerrain", "Ground", and `All` ("Impassable" + "RoughTerrain" + "Ground").
-  - `ICollisionsController`: Interface defining the `OnCollisionWithPlayer` event.
-  - `EnemyCollisionsController`: Attached to enemy prefabs (`[RequireComponent(typeof(Enemy))]`). On `Awake`, caches `_enemy` and collects all child trigger colliders into `_colliders`. On `OnEnable`, starts `InvokeRepeating` for `HandleCollisionsCheck` every `_collisionCheckDelay` (default 0.05s). On `OnDisable`, cancels the invocation. Skips checks while `_enemy.IsMaterializing` is true; otherwise performs `Physics.SphereCastAll` using `_collisionRadius` against `EntityLayers.Player`, ignores colliders in `_colliders`, and invokes `OnCollisionWithPlayer`.
+  - EntityLayers caches individual masks for Enemy, Boss, Player, and Drone. Enemies combines Enemy and Boss. PlayerAndAllies combines Player and Drone. All includes all four.
+  - TerrainLayers caches Impassable, Rough (RoughTerrain), and Ground. Walkable combines Ground and RoughTerrain. All also includes Impassable.
+  - EnemyCollisionsController polls Physics.OverlapSphereNonAlloc against PlayerAndAllies with QueryTriggerInteraction.Collide and a 32-entry buffer. It skips materializing enemies and filters its own trigger colliders. The existing OnCollisionWithPlayer event reports both player and drone contacts. Listeners check whether the collider is eligible for an attack.
   - `DeathVolume`: `MonoBehaviour` with `[RequireComponent(typeof(BoxCollider))]`. On `OnTriggerEnter`, checks if entering object implements `IDeathVolumeRecoverable` (for bosses), `IDamageable` to call `TakeFullHpDamage()`, or `IPoolable` to call `ReturnToPool()`.
   - Contact & Trigger Mechanics:
     - `SawBlade`: Rotating skill collider triggering `IDamageable.TakeDamage` (and `IPositionalDamageable`) on contact with enemy entities.
@@ -66,8 +67,8 @@ It is not responsible for:
 ## Rules and Invariants
 
 - Critical behavior rules:
-  - `EntityLayers` and `TerrainLayers` rely on exact string matching with Unity Editor physics layer names ("Enemy", "Player", "Impassable", "RoughTerrain", "Ground"). Changing layer names in Unity Editor requires updating these string constants.
-  - `EnemyCollisionsController` MUST exclude all child triggers of its owning enemy object during `Physics.SphereCastAll` inspection to prevent self-collision false positives.
+  - Keep layer names in LayerMaskConstants aligned with ProjectSettings/TagManager.asset. EXP, skill crates, power-up pickups, and stage portals use EntityLayers.Player. Contact and area queries that include drone hurtboxes must include the Drone layer and admit triggers.
+  - EnemyCollisionsController filters its cached child triggers before dispatching contacts.
   - `DeathVolume` MUST be attached to a GameObject containing a `BoxCollider` configured as a trigger (`isTrigger = true`).
 - Ordering or sequencing guarantees:
   - `EnemyCollisionsController` uses `InvokeRepeating` starting at `0f` with an interval of `_collisionCheckDelay` (default 0.05s).
@@ -86,12 +87,12 @@ It is not responsible for:
   - New physics layers must be created in Unity Project Settings before referencing in `LayerMask.GetMask()`.
 - Testing implications:
   - C# compile check: `dotnet build CarSurvivors.Runtime.csproj -p:BuildProjectReferences=false`.
-  - Unity Play Mode testing: Verify enemy player-attack triggers, weapon hit detection, crate/power-up/EXP collection on contact, and death volume out-of-bounds recycling.
+  - Manual Play Mode checks cover player and drone combat contacts, pickup and portal filtering, weapon hit detection, and DeathVolume recycling.
 
 ## Integration Notes
 
 - Upstream dependencies:
-  - Unity 3D Physics Engine (`Physics.SphereCastAll`, `OnTriggerEnter`, `LayerMask.GetMask`).
+  - Unity 3D physics queries, trigger events, and LayerMask.GetMask.
   - Unity Project Physics Layer setup.
 - Downstream consumers:
   - `EnemyAttackController` (listens to `OnCollisionWithPlayer` from `ICollisionsController`).
@@ -104,8 +105,6 @@ It is not responsible for:
 ## Known Risks and Open Questions
 
 - Known limitations:
-  - `EnemyCollisionsController` uses `InvokeRepeating` with `Physics.SphereCastAll` polling rather than native physics `OnTriggerEnter`/`OnCollisionEnter` callbacks. At high enemy counts, sphere casting every 0.05s per enemy creates garbage allocations (`RaycastHit[]` array allocations and `CollisionEventArgs` instantiations).
+  - EnemyCollisionsController reuses its query array and creates CollisionEventArgs for dispatched contacts. A full buffer can omit additional matches.
   - `1 << collider.gameObject.layer == EntityLayers.Enemy` checks equality against a layer mask value. Bitwise AND comparison `((1 << layer) & mask) != 0` is recommended if multi-layer masks are evaluated.
-- Suggested follow-up tasks:
-  - Consider `Physics.SphereCastNonAlloc` or native trigger callbacks in `EnemyCollisionsController` to reduce GC allocations during high-density enemy waves.
 

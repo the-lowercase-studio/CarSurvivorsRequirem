@@ -18,7 +18,7 @@ It is responsible for:
 It is not responsible for:
 - Rolling enemy drop tables, resolving walkable grid landing cells, or pooling/scattering collectible GameObjects (handled by Assets/Scripts/Enemies/EnemyDropHandler.cs and Assets/Scripts/Enemies/CollectibleDropNotifier.cs).
 - Managing skill upgrades or skill crates (handled by the collectibles and skills systems).
-- Granting permanent player stats or experience (handled by the level and stats systems).
+- Granting permanent player stats or experience (handled by the level and skills systems).
 - Passive health regeneration on Armor plates (Assets/Scripts/HealthSystem/RegenativeHealth.cs heals only base player IHealth).
 - Enforcing lethal arena boundary / void kills via TakeFullHpDamage, which intentionally bypass Bubble Shield and clear Armor immediately (handled by Assets/Scripts/Player/PlayerDamagedHandler.cs and DeathVolume).
 - Audio or VFX playback backends (handled by Assets/Scripts/Audio/AudioClipPlayer.cs and Assets/Scripts/VFX/VFXPlayer.cs).
@@ -122,7 +122,7 @@ It is not responsible for:
   - .agents/context/game-systems/vfx-system.md
   - .agents/context/game-systems/health-system.md
   - .agents/context/game-systems/dev-console-system.md
-  - .agents/context/game-systems/di-and-boot-flow-system.md
+  - .agents/context/game-systems/di-and-game-flow-system.md
   - .agents/context/project-coding-standards.md
   - .agents/context/adr/ADR-001-reflex-di-architecture.md
   - .agents/context/adr/ADR-002-dotween-and-transform-extensions.md

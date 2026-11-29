@@ -46,7 +46,7 @@ It does not own enemy AI, wave pacing, scoreboard persistence, power-up timers/h
   - .agents/context/game-systems/level-system.md
   - .agents/context/game-systems/skills-system.md
   - .agents/context/game-systems/input-system.md
-  - .agents/context/game-systems/di-and-boot-flow-system.md
+  - .agents/context/game-systems/di-and-game-flow-system.md
   - .agents/context/project-coding-standards.md
 - Related agents or instructions:
   - .agents/skills/document-system/SKILL.md

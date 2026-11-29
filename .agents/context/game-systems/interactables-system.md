@@ -43,15 +43,14 @@ It does not own grid coordinate generation or cell walkability logic (owned by G
   - Assets/Scripts/UI/EndOfRun/DemoThankYouPresenter.cs
   - Assets/Scripts/UI/Skills/SkillUpgradePresenter.cs
 - Related docs:
-  - .agents/context/game-systems/grid-system.md
+  - .agents/context/game-systems/navigation-system.md
   - .agents/context/game-systems/enemy-spawning-and-waves-system.md
-  - .agents/context/game-systems/spawners-system.md
+  - .agents/context/game-systems/spawners-and-pooling-system.md
   - .agents/context/game-systems/tower-boss-system.md
   - .agents/context/game-systems/golem-boss-system.md
-  - .agents/context/game-systems/game-flow-system.md
+  - .agents/context/game-systems/di-and-game-flow-system.md
   - .agents/context/game-systems/input-system.md
   - .agents/context/game-systems/skills-system.md
-  - .agents/context/game-systems/di-and-boot-flow-system.md
   - .agents/context/project-coding-standards.md
   - .agents/context/technology-documentation.md
 - Related agents or instructions:

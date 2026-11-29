@@ -28,7 +28,7 @@ It is not responsible for measuring elapsed gameplay time, deciding when the pla
 - Related docs:
   - .agents/context/game-systems/storage-system.md
   - .agents/context/game-systems/ui-system.md
-  - .agents/context/game-systems/game-flow-system.md
+  - .agents/context/game-systems/di-and-game-flow-system.md
   - .agents/context/game-systems/level-system.md
   - .agents/context/project-coding-standards.md
   - .agents/context/technology-documentation.md
@@ -93,7 +93,7 @@ It is not responsible for measuring elapsed gameplay time, deciding when the pla
   - Scoreboard UI requires a ScoreBoardEntry prefab (with wired _orderNumberText, _scoreText, and _statusText), an entries parent transform, and Reflex injection for StoredScoreBoard.
 - Testing implications:
   - Compile after C# edits with dotnet build CarSurvivors.Runtime.csproj -p:BuildProjectReferences=false and dotnet build CarSurvivors.Editor.Tests.csproj -p:BuildProjectReferences=false.
-  - Run EditMode unit tests in Assets/Scripts/Editor/Tests/ScoreBoardDualSortTests.cs covering dual sorting (SURVIVED ascending above DIED descending), 6-entry trimming, worst-record rejection and deduplication, legacy uint JSON array migration, and outcome-specific TryGetBestTime lookups.
+  - Existing EditMode unit tests (run only on explicit user request or git-commit): Assets/Scripts/Editor/Tests/ScoreBoardDualSortTests.cs covering dual sorting (SURVIVED ascending above DIED descending), 6-entry trimming, worst-record rejection and deduplication, legacy uint JSON array migration, and outcome-specific TryGetBestTime lookups.
   - Manual UI validation in MainMenu and RuinedBloodCity for row instantiation, SURVIVED/DIED status styling, and "(New Best!)" messaging on both PlayerDeathPresenter and DemoThankYouPresenter.
 
 ## Integration Notes

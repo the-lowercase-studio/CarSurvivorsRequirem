@@ -102,7 +102,7 @@ It does not calculate damage, change health values, choose combat targets, play 
   - Settings UI requires ISetting<DamageNumbersSetting, bool> and the spawner's enable/disable interface to be bound in the active container.
 - Testing implications:
   - Compile after C# edits with dotnet build CarSurvivors.Runtime.csproj -p:BuildProjectReferences=false and dotnet build CarSurvivors.Editor.Tests.csproj -p:BuildProjectReferences=false.
-  - Run EditMode unit tests in Assets/Scripts/Editor/Tests/BossDamageNumbersTests.cs covering normal vs 1.5x boss scaling, pooled popup reuse across normal and boss hits, RailgunTowerBoss left/right leg hit positioning (including rotated tower transforms and PlayerPosition fallback), MortarTowerBoss and GolemBoss boss flag propagation, immediate camera-facing orientation on spawn without mirroring, and pooled camera reference updates across scene reloads.
+  - Existing EditMode unit tests (run only on explicit user request or git-commit): Assets/Scripts/Editor/Tests/BossDamageNumbersTests.cs covering normal vs 1.5x boss scaling, pooled popup reuse across normal and boss hits, RailgunTowerBoss left/right leg hit positioning (including rotated tower transforms and PlayerPosition fallback), MortarTowerBoss and GolemBoss boss flag propagation, immediate camera-facing orientation on spawn without mirroring, and pooled camera reference updates across scene reloads.
 
 ## Integration Notes
 

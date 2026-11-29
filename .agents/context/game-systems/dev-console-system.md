@@ -54,7 +54,7 @@ It is not responsible for:
   - Assets/Scripts/UI/Level/PlayerLevelPresenter.cs
   - Assets/Scripts/UI/Skills/SkillUpgradePresenter.cs
 - Related docs:
-  - .agents/context/game-systems/game-flow-system.md
+  - .agents/context/game-systems/di-and-game-flow-system.md
   - .agents/context/game-systems/enemies-system.md
   - .agents/context/game-systems/golem-boss-system.md
   - .agents/context/game-systems/tower-boss-system.md
