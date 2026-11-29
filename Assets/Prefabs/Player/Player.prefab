@@ -11506,6 +11506,11 @@ MonoBehaviour:
   _turnSpeed: 165
   _maxSteerAngle: 45
   _steerResponseSpeed: 10
+  _gamepadStickDeadzone: 0.05
+  _gamepadReverseDeadzone: 0.1
+  _gamepadFullSteerAngle: 45
+  _gamepadSteerDeadbandAngle: 2
+  _gamepadThrottleExponent: 1
   _normalGrip: 0.95
   _driftGrip: 0.35
   _driftDeceleration: 5

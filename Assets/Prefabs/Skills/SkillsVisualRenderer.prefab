@@ -511,7 +511,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _primaryCamera: {fileID: 7269429457841287245}
   _secondaryCamera: {fileID: 1894780351686747415}
-  _statUpgradeBackgroundColor: {r: 0.5372549, g: 0, b: 0, a: 1}
+  _statUpgradeBackgroundColor: {r: 0.62352943, g: 0.1254902, b: 0, a: 1}
   _newSkillUnlockedBackgroundColor: {r: 1, g: 1, b: 1, a: 1}
   _skillsVisuals:
   - {fileID: 1231245169951899976}

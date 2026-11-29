@@ -969,12 +969,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1216778259}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -143.99664, y: -5.4906864, z: -124.229576}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 1946245903}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1326846164
 GameObject:
@@ -1465,6 +1465,7 @@ Transform:
   - {fileID: 3217581}
   - {fileID: 278118893}
   - {fileID: 1692617705}
+  - {fileID: 1216778261}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2012327468
@@ -1673,6 +1674,7 @@ MonoBehaviour:
     <Min>k__BackingField: 4
     <Max>k__BackingField: 4.3
   _popupsMovementRange: 2
+  _bossDamagePopupScaleMultiplier: 1.5
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -1680,4 +1682,3 @@ SceneRoots:
   - {fileID: 1946245903}
   - {fileID: 1326846165}
   - {fileID: 1134519959}
-  - {fileID: 1216778261}
