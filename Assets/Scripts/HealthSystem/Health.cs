@@ -96,6 +96,38 @@ namespace Assets.Scripts.HealthSystem
             return _isAlive;
         }
 
+        public virtual void ResetToFullHealth()
+        {
+            _isAlive = true;
+            CurrentHealth = MaxHealth;
+            OnHealthChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        public void UpdateMaxHealth(float newMaxHealth, bool adjustCurrentByDelta = true)
+        {
+            if (!IsValidDelta(newMaxHealth))
+            {
+                return;
+            }
+
+            float delta = newMaxHealth - MaxHealth;
+            MaxHealth = newMaxHealth;
+
+            if (_isAlive)
+            {
+                if (adjustCurrentByDelta && delta > 0f)
+                {
+                    CurrentHealth = Mathf.Min(CurrentHealth + delta, MaxHealth);
+                }
+                else if (CurrentHealth > MaxHealth)
+                {
+                    CurrentHealth = MaxHealth;
+                }
+            }
+
+            OnHealthChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         private static bool IsValidDelta(float value)
         {
             return !float.IsNaN(value) && !float.IsInfinity(value) && value > 0f;

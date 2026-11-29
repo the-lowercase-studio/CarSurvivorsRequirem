@@ -166,6 +166,26 @@ namespace Assets.Scripts.Editor.Tests
             Assert.AreEqual(0, increasedCount);
         }
 
+        [Test]
+        public void ConfigureRegeneration_UpdatesAmountAndClampsDelayAndHealsAtNewRate()
+        {
+            // Arrange
+            RegenativeHealth regen = CreateRegenativeHealth(DEFAULT_MAX_HEALTH, DEFAULT_REGEN_AMOUNT, 2f, enable: true);
+            regen.DecreaseHealth(20f);
+
+            // Act
+            regen.ConfigureRegeneration(6.5f, 1f);
+
+            // Assert
+            Assert.AreEqual(6.5f, regen.MaxRegenerationAmount, TOLERANCE);
+            Assert.AreEqual(6.5f, regen.CurrentRegenerationAmount, TOLERANCE);
+            Assert.AreEqual(1f, regen.StartRegenerationDelay, TOLERANCE);
+            Assert.AreEqual(1f, regen.CurrentRegenerationDelay, TOLERANCE);
+
+            AdvanceOneRegenerationCycle(regen, 1f, 0.016f);
+            Assert.AreEqual(86.5f, regen.CurrentHealth, TOLERANCE);
+        }
+
         private RegenativeHealth CreateRegenativeHealth(float maxHealth, float regenAmount, float startDelay, bool enable)
         {
             GameObject go = new GameObject("TestRegenativeHealth");
