@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using Assets.ScriptableObjects.Enemies.Bosses;
 using Assets.Scripts.Enemies.Bosses.Towers.RailgunTower.Combat;
 using Assets.Scripts.Enemies.Bosses.Towers.RailgunTower.Constants;
@@ -46,7 +47,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.RailgunTower
         void StopBossCoroutine(Coroutine routine);
     }
 
-    public class RailgunTowerBoss : TowerBossBase, IRailgunTowerBoss
+    public class RailgunTowerBoss : TowerBossBase, IRailgunTowerBoss, IBossAttackPointsProvider
     {
         [Header("Configuration")]
         [Tooltip("Designer-authored Railgun Tower Boss configuration asset.")]
@@ -285,6 +286,23 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.RailgunTower
             if (routine != null)
             {
                 StopCoroutine(routine);
+            }
+        }
+
+        public void CollectAttackPointColliders(List<Collider> destination)
+        {
+            if (destination == null || _legColliders == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _legColliders.Length; i++)
+            {
+                BoxCollider legCollider = _legColliders[i];
+                if (legCollider != null && legCollider.enabled && legCollider.gameObject.activeInHierarchy)
+                {
+                    destination.Add(legCollider);
+                }
             }
         }
 

@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using Assets.Scripts.HealthSystem;
 using Assets.Scripts.Skills;
 using Assets.Scripts.Skills.ObjectsImpactingSkills.Crate;
+using Assets.Scripts.Skills.PlayerSkills.Drone;
 using Assets.Scripts.Skills.PlayerSkills.LandmineTrap;
 using Assets.Scripts.Skills.PlayerSkills.Lasergun;
 using Assets.Scripts.Skills.PlayerSkills.Minigun;
@@ -17,6 +19,7 @@ namespace Assets.Scripts.Editor.Tests
         private const string PLAYER_PREFAB_PATH = "Assets/Prefabs/Player/Player.prefab";
         private const string SAW_PREFAB_PATH = "Assets/Prefabs/Skills/Saw/Saw.prefab";
         private const string MINIGUN_TURRET_PREFAB_PATH = "Assets/Prefabs/Skills/Minigun/MinigunTurret.prefab";
+        private const string DRONE_PREFAB_PATH = "Assets/Prefabs/Skills/Drone/Drone.prefab";
         private const string LASERGUN_TURRET_PREFAB_PATH = "Assets/Prefabs/Skills/Lasergun/LasergunTurret.prefab";
         private const string LANDMINE_PREFAB_PATH = "Assets/Prefabs/Skills/Landmine/Landmine.prefab";
         private const string SKILL_CRATE_PREFAB_PATH = "Assets/Prefabs/Collectibles/SkilCrate.prefab";
@@ -44,12 +47,13 @@ namespace Assets.Scripts.Editor.Tests
                 }
             }
 
-            Assert.AreEqual(4, directSkills.Count, "Expected 4 direct child skills under SkillsRegistry.");
+            Assert.AreEqual(5, directSkills.Count, "Expected 5 direct child skills under SkillsRegistry.");
 
             bool hasSaw = false;
             bool hasMinigun = false;
             bool hasLandmine = false;
             bool hasLasergun = false;
+            bool hasDrone = false;
 
             for (int i = 0; i < directSkills.Count; i++)
             {
@@ -78,12 +82,17 @@ namespace Assets.Scripts.Editor.Tests
                 {
                     hasLasergun = true;
                 }
+                else if (skill is DroneSkill)
+                {
+                    hasDrone = true;
+                }
             }
 
             Assert.IsTrue(hasSaw, "Player SkillsRegistry is missing SawSkill.");
             Assert.IsTrue(hasMinigun, "Player SkillsRegistry is missing MinigunSkill.");
             Assert.IsTrue(hasLandmine, "Player SkillsRegistry is missing LandmineSkill.");
             Assert.IsTrue(hasLasergun, "Player SkillsRegistry is missing LasergunSkill.");
+            Assert.IsTrue(hasDrone, "Player SkillsRegistry is missing DroneSkill.");
         }
 
         [Test]
@@ -91,12 +100,17 @@ namespace Assets.Scripts.Editor.Tests
         {
             AssertPrefabHasComponent<SawBlade>(SAW_PREFAB_PATH);
             AssertPrefabHasComponent<MinigunTurret>(MINIGUN_TURRET_PREFAB_PATH);
+            AssertPrefabHasComponent<CombatDrone>(DRONE_PREFAB_PATH);
             AssertPrefabHasComponent<LasergunTurret>(LASERGUN_TURRET_PREFAB_PATH);
             AssertPrefabHasComponent<Landmine>(LANDMINE_PREFAB_PATH);
             AssertPrefabHasComponent<SkillCrate>(SKILL_CRATE_PREFAB_PATH);
             AssertPrefabHasComponent<SkillUpgradePresenter>(SKILL_UPGRADE_PRESENTER_PREFAB_PATH);
             AssertPrefabHasComponent<SkillUpgradeButton>(UPGRADE_BUTTON_PREFAB_PATH);
             AssertPrefabHasComponent<SkillStatRowView>(SKILL_STAT_ROW_PREFAB_PATH);
+
+            GameObject dronePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(DRONE_PREFAB_PATH);
+            Assert.IsNull(dronePrefab.GetComponentInChildren<ArmorPlatesView>(true), "Drone prefab must not contain player ArmorPlatesView.");
+            Assert.IsNotNull(dronePrefab.GetComponentInChildren<HealthBar>(true), "Drone prefab must contain a world-space HealthBar.");
         }
 
         private static void AssertPrefabHasComponent<TComponent>(string prefabPath) where TComponent : Component

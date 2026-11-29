@@ -149,7 +149,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Combat
             Vector3 center = transform.TransformPoint(_boxCollider.center);
             Vector3 halfExtents = Vector3.Scale(_boxCollider.size * 0.5f, transform.lossyScale);
 
-            int hitCount = Physics.OverlapBoxNonAlloc(center, halfExtents, _overlapBuffer, transform.rotation, EntityLayers.Player, QueryTriggerInteraction.Collide);
+            int hitCount = Physics.OverlapBoxNonAlloc(center, halfExtents, _overlapBuffer, transform.rotation, EntityLayers.PlayerAndAllies, QueryTriggerInteraction.Collide);
             for (int i = 0; i < hitCount; i++)
             {
                 Collider hit = _overlapBuffer[i];
@@ -174,7 +174,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Combat
                 return;
             }
 
-            if (((1 << other.gameObject.layer) & EntityLayers.Player) == 0)
+            if (((1 << other.gameObject.layer) & EntityLayers.PlayerAndAllies) == 0)
             {
                 return;
             }

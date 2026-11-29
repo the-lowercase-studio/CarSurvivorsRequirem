@@ -231,7 +231,7 @@ namespace Assets.Scripts.Enemies.Bosses.Golem.StateMachine.States
         private void ApplyAreaImpactDamage(Vector3 center, float radius, float damage)
         {
             Collider[] hits = Physics.OverlapCapsule(center, center + Vector3.up * 4f,
-                radius, EntityLayers.Player, QueryTriggerInteraction.Collide);
+                radius, EntityLayers.PlayerAndAllies, QueryTriggerInteraction.Collide);
             foreach (Collider hit in hits)
             {
                 if (hit != null)

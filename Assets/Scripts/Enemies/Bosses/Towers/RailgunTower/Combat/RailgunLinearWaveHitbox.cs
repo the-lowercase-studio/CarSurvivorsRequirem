@@ -225,7 +225,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.RailgunTower.Combat
                 halfExtents,
                 _overlapBuffer,
                 orientation,
-                EntityLayers.Player,
+                EntityLayers.PlayerAndAllies,
                 QueryTriggerInteraction.Collide
             );
 

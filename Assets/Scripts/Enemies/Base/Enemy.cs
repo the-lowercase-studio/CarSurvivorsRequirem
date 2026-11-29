@@ -6,6 +6,7 @@ using Assets.Scripts.ObjectLifecycle.Actions;
 using Assets.Scripts.Pooling;
 using Assets.Scripts.PowerUps.Freeze;
 using Assets.Scripts.Shapes;
+using Assets.Scripts.Skills.PlayerSkills.Drone;
 using Assets.Scripts.Spawners.WorldSpace;
 using Assets.Scripts.StatusEffects;
 using Assets.Scripts.VFX;
@@ -43,6 +44,7 @@ namespace Assets.Scripts.Enemies.Base
         public float UnfrozenTime => _timeFreezeState != null ? _timeFreezeState.UnfrozenTime : Time.time;
         public bool IsMaterializing { get; private set; }
         public uint MaterializationToken => _materializationToken;
+        public IDroneAggroTarget AggroDroneTarget { get; private set; }
 
         public event Action<bool> OnFrozenChanged;
         public event EventHandler OnCanBeReleased;
@@ -98,6 +100,7 @@ namespace Assets.Scripts.Enemies.Base
                 _timeFreezeState.OnFrozenChanged -= HandleFrozenChanged;
             }
 
+            ClearDroneAggro();
             ResetMaterializationState();
         }
 
@@ -231,6 +234,7 @@ namespace Assets.Scripts.Enemies.Base
 
         public void OnRelease()
         {
+            ClearDroneAggro();
             ResetMaterializationState();
             _enemyDeathSequence.OnCompleted -= EnemyDeathSequence_OnCompleted;
 
@@ -260,6 +264,45 @@ namespace Assets.Scripts.Enemies.Base
             }
 
             Health.DecreaseHealth(Health.MaxHealth);
+        }
+
+        public bool AssignDroneAggro(IDroneAggroTarget droneTarget)
+        {
+            if (droneTarget == null || !droneTarget.IsTargetable || !isActiveAndEnabled || IsMaterializing)
+            {
+                return false;
+            }
+
+            if (Health == null || !Health.IsAlive())
+            {
+                return false;
+            }
+
+            if (Config != null && Config.IsMovingByCrawling)
+            {
+                return false;
+            }
+
+            AggroDroneTarget = droneTarget;
+            if (MovementController is EnemyMovementController enemyMovementController)
+            {
+                enemyMovementController.SetDroneTarget(droneTarget);
+            }
+            return true;
+        }
+
+        public void ClearDroneAggro(IDroneAggroTarget expectedTarget = null)
+        {
+            if (expectedTarget != null && !ReferenceEquals(AggroDroneTarget, expectedTarget))
+            {
+                return;
+            }
+
+            AggroDroneTarget = null;
+            if (MovementController is EnemyMovementController enemyMovementController)
+            {
+                enemyMovementController.ClearDroneTarget();
+            }
         }
 
         public void TakeDamage(float damage)

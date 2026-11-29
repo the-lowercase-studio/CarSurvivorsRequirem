@@ -14,6 +14,8 @@ namespace Assets.Scripts.Enemies.Base
         [SerializeField] private float _collisionCheckDelay = 0.05f;
         [SerializeField] private float _collisionRadius = 1f;
 
+        private readonly Collider[] _overlapBuffer = new Collider[32];
+
         private Enemy _enemy;
         private List<Collider> _colliders;
 
@@ -59,10 +61,17 @@ namespace Assets.Scripts.Enemies.Base
                 return;
             }
 
-            RaycastHit[] hits = Physics.SphereCastAll(transform.position, _collisionRadius, Vector3.up, Mathf.Infinity, EntityLayers.Player);
-            foreach (var hit in hits)
+            int hitCount = Physics.OverlapSphereNonAlloc(
+                transform.position,
+                _collisionRadius,
+                _overlapBuffer,
+                EntityLayers.PlayerAndAllies,
+                QueryTriggerInteraction.Collide);
+
+            for (int i = 0; i < hitCount; i++)
             {
-                Collider collider = hit.collider;
+                Collider collider = _overlapBuffer[i];
+                _overlapBuffer[i] = null;
                 if (collider != null && !_colliders.Contains(collider))
                 {
                     OnCollisionWithPlayer?.Invoke(this, new CollisionEventArgs(collider));

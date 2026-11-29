@@ -29,6 +29,9 @@ namespace Assets.Scripts.Enemies.Barrel
         [SerializeField] private BarrelEnemyDeathHandler _deathHandler;
         [SerializeField] private BarrelEnemyAttackFeedback _attackFeedback;
 
+        private readonly Collider[] _detonationBuffer = new Collider[16];
+        private readonly System.Collections.Generic.HashSet<IDamageable> _damagedTargetsBuffer = new System.Collections.Generic.HashSet<IDamageable>();
+
         private Enemy _enemy;
         private Health _health;
         private EnemyMovementController _movement;
@@ -175,11 +178,39 @@ namespace Assets.Scripts.Enemies.Barrel
             });
         }
 
+        private bool IsAggroDroneEligible(Collider target, float radius)
+        {
+            if (target == null || _enemy == null || (_enemy.Config != null && _enemy.Config.IsMovingByCrawling))
+            {
+                return false;
+            }
+
+            if (_enemy.AggroDroneTarget == null || !_enemy.AggroDroneTarget.IsTargetable
+                || target != _enemy.AggroDroneTarget.HurtboxCollider)
+            {
+                return false;
+            }
+
+            Bounds droneBounds = target.bounds;
+            Vector3 bottom = transform.position;
+            bottom.y = droneBounds.min.y;
+            Vector3 top = bottom;
+            top.y = droneBounds.max.y;
+            return Physics.CheckCapsule(bottom, top, radius + BarrelEnemyConstants.DISK_CONTACT_TOLERANCE,
+                EntityLayers.Drone, QueryTriggerInteraction.Collide);
+        }
+
         private void OnPlayerContact(object sender, CollisionEventArgs e)
         {
             if ((_enemy != null && (_enemy.IsFrozen || _enemy.IsMaterializing))
-                || _state != ExplosionState.Approaching || !_health.IsAlive()
-                || e.Collider != _playerBody || !IsPlayerEligible(_config.ActivationRange))
+                || _state != ExplosionState.Approaching || !_health.IsAlive())
+            {
+                return;
+            }
+
+            bool isPlayerContact = e.Collider == _playerBody && IsPlayerEligible(_config.ActivationRange);
+            bool isAggroDroneContact = IsAggroDroneEligible(e.Collider, _config.ActivationRange);
+            if (!isPlayerContact && !isAggroDroneContact)
             {
                 return;
             }
@@ -215,10 +246,39 @@ namespace Assets.Scripts.Enemies.Barrel
             _explosionVfxPool.Play(explosionPosition, explosionRadius);
             _warning.SynchronizeAttachedPosition();
             Physics.SyncTransforms();
+            _damagedTargetsBuffer.Clear();
             if (IsPlayerEligible(_radius))
             {
+                _damagedTargetsBuffer.Add(_playerDamageable);
                 _playerDamageable.TakeDamage(_damage);
             }
+
+            int droneHitCount = Physics.OverlapSphereNonAlloc(
+                explosionPosition,
+                _radius + BarrelEnemyConstants.DISK_CONTACT_TOLERANCE,
+                _detonationBuffer,
+                EntityLayers.Drone,
+                QueryTriggerInteraction.Collide);
+
+            for (int i = 0; i < droneHitCount; i++)
+            {
+                Collider hitCollider = _detonationBuffer[i];
+                _detonationBuffer[i] = null;
+                if (hitCollider == null)
+                {
+                    continue;
+                }
+
+                if (hitCollider.TryGetComponent(out IDamageable damageable)
+                    || (damageable = hitCollider.GetComponentInParent<IDamageable>()) != null)
+                {
+                    if (_damagedTargetsBuffer.Add(damageable))
+                    {
+                        damageable.TakeDamage(_damage);
+                    }
+                }
+            }
+            _damagedTargetsBuffer.Clear();
 
             // Damage subscribers may unload or forcibly release the current lifetime.
             if (lifetime != _lifetime || !isActiveAndEnabled)

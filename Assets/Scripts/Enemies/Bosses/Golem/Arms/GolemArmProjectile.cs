@@ -184,7 +184,7 @@ namespace Assets.Scripts.Enemies.Bosses.Golem.Arms
 
                 Vector3 point1 = targetSlamPosition;
                 Vector3 point2 = targetSlamPosition + Vector3.up * 3.5f;
-                Collider[] colliders = Physics.OverlapCapsule(point1, point2, impactRadius, EntityLayers.Player, QueryTriggerInteraction.Collide);
+                Collider[] colliders = Physics.OverlapCapsule(point1, point2, impactRadius, EntityLayers.PlayerAndAllies, QueryTriggerInteraction.Collide);
                 foreach (Collider col in colliders)
                 {
                     if (col != null)
