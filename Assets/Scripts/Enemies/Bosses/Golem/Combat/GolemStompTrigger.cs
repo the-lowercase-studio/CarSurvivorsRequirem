@@ -42,7 +42,7 @@ namespace Assets.Scripts.Enemies.Bosses.Golem.Combat
 
         private void OnTriggerEnter(Collider other)
         {
-            if ((1 << other.gameObject.layer & EntityLayers.Player) != 0)
+            if ((1 << other.gameObject.layer & EntityLayers.PlayerAndAllies) != 0)
             {
                 _overlappingPlayers.Add(other);
             }
@@ -50,7 +50,7 @@ namespace Assets.Scripts.Enemies.Bosses.Golem.Combat
 
         private void OnTriggerExit(Collider other)
         {
-            if ((1 << other.gameObject.layer & EntityLayers.Player) != 0)
+            if ((1 << other.gameObject.layer & EntityLayers.PlayerAndAllies) != 0)
             {
                 _overlappingPlayers.Remove(other);
             }
@@ -76,7 +76,7 @@ namespace Assets.Scripts.Enemies.Bosses.Golem.Combat
                 _stompCollider.bounds.center,
                 _stompCollider.bounds.extents,
                 Quaternion.identity,
-                EntityLayers.Player,
+                EntityLayers.PlayerAndAllies,
                 QueryTriggerInteraction.Collide
             );
 

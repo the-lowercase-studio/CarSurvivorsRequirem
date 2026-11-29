@@ -43,7 +43,7 @@ It is not responsible for:
   - Assets/VFX/Zombies/Vfx_CellsExplosion.prefab
 - Related docs:
   - .agents/context/project-coding-standards.md
-  - .agents/context/game-systems/pooling-and-object-lifecycle-system.md
+  - .agents/context/game-systems/spawners-and-pooling-system.md
   - .agents/context/game-systems/player-system.md
   - .agents/context/game-systems/power-ups-system.md
 - Related agents or instructions:

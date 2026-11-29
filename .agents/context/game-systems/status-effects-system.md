@@ -34,7 +34,6 @@ It is not responsible for:
   - Assets/Scripts/Skills/PlayerSkills/LandmineTrap/Landmine.cs
   - Assets/Scripts/Skills/PlayerSkills/Minigun/MinigunTurret.cs
   - Assets/Scripts/Skills/PlayerSkills/Lasergun/LasergunTurret.cs
-  - Assets/Scripts/Projectiles/Projectile.cs
   - Assets/Scripts/PowerUps/FireTails/FireTailsService.cs
   - Assets/Scripts/PowerUps/Nuke/NukeEffectService.cs
 - Related docs:
@@ -44,7 +43,6 @@ It is not responsible for:
   - .agents/context/game-systems/golem-boss-system.md
   - .agents/context/game-systems/tower-boss-system.md
   - .agents/context/game-systems/skills-system.md
-  - .agents/context/game-systems/projectiles-system.md
   - .agents/context/game-systems/power-ups-system.md
   - .agents/context/project-coding-standards.md
 - Related agents or instructions:
@@ -64,7 +62,7 @@ It is not responsible for:
     - Knockback(Collider target, Vector3 dir, float range, float timeToArriveAtLocation) resolves IKnockable on the collider or its parent, flattens dir.y = 0, and calls knockable.ApplyKnockBack(dir, range, timeToArriveAtLocation).
 - Runtime flow:
   - Skills, projectiles, power-ups, enemy attacks, or volumes detect a target collider.
-  - Callers either invoke EntityManipulationHelper.Damage (SawBlade passing other.ClosestPoint(transform.position), LasergunTurret passing _hitTargetClosestPoints[i], Landmine using target.bounds.center) or dispatch directly to IPositionalDamageable / IDamageable (Projectile passing collider.ClosestPoint(sphereCenter), MinigunTurret passing hit.ImpactPosition, FireTailsService passing closest point to the overlapping FireHazardNode).
+  - Callers either invoke EntityManipulationHelper.Damage (SawBlade passing other.ClosestPoint(transform.position), LasergunTurret passing _hitTargetClosestPoints[i], Landmine using target.bounds.center) or dispatch directly to IPositionalDamageable / IDamageable (MinigunTurret passing hit.ImpactPosition, FireTailsService passing closest point to the overlapping FireHazardNode).
   - Damage flows into the target's IPositionalDamageable or IDamageable implementation.
   - Knockback flows into the target's IKnockable implementation.
 
@@ -93,7 +91,7 @@ It is not responsible for:
   - Damage callers require colliders to be on objects that expose IDamageable or have the capability on a parent object as resolved by TryGetComponent + GetComponentInParent.
 - Testing implications:
   - Compile after interface or visibility changes.
-  - Run EditMode tests in Assets/Scripts/Editor/Tests/BossDamageNumbersTests.cs and Assets/Scripts/Editor/Tests/ArmorPowerUpAndDamagePipelineTests.cs.
+  - Existing EditMode tests (run only on explicit user request or git-commit): Assets/Scripts/Editor/Tests/BossDamageNumbersTests.cs and Assets/Scripts/Editor/Tests/ArmorPowerUpAndDamagePipelineTests.cs.
   - In Unity Play Mode, validate damage, positional damage number anchoring on RailgunTowerBoss legs, full HP damage, knockback direction, and enemy movement behavior.
 
 ## Integration Notes

@@ -1,0 +1,108 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 179a5e35bbb15114a9efb3c6290f7df4, type: 3}
+  m_Name: DroneSkillUpgradeableConfig
+  m_EditorClassIdentifier: CarSurvivors.Runtime::Assets.ScriptableObjects.Skills.PlayerSkills.DroneSkill.DroneSkillUpgradeableConfigSO
+  _numberOfDrones:
+    <Icon>k__BackingField: {fileID: 387773495, guid: cee3411c082140d49bce96eb51f00885, type: 3}
+    <IsSubstractModeOn>k__BackingField: 0
+    <Unit>k__BackingField: 0
+    <OverrideDefaultRarity>k__BackingField: 1
+    <Rarity>k__BackingField: 2
+    <CanBeUpgraded>k__BackingField: 1
+    <Value>k__BackingField: 1
+    _alwaysUseMinValueForUpgrade: 1
+    _hasUnlimitedMaxValue: 0
+    _intMinMaxRange:
+      <Min>k__BackingField: 1
+      <Max>k__BackingField: 3
+    _intRangeOfPossibleValuesForUpgrade:
+      <Min>k__BackingField: 1
+      <Max>k__BackingField: 1
+  _damage:
+    <Icon>k__BackingField: {fileID: -838568848, guid: cee3411c082140d49bce96eb51f00885, type: 3}
+    <IsSubstractModeOn>k__BackingField: 0
+    <Unit>k__BackingField: 0
+    <OverrideDefaultRarity>k__BackingField: 0
+    <Rarity>k__BackingField: 0
+    <CanBeUpgraded>k__BackingField: 1
+    <Value>k__BackingField: 5
+    _alwaysUseMinValueForUpgrade: 0
+    _hasUnlimitedMaxValue: 1
+    _intMinMaxRange:
+      <Min>k__BackingField: 5
+      <Max>k__BackingField: 20
+    _intRangeOfPossibleValuesForUpgrade:
+      <Min>k__BackingField: 2
+      <Max>k__BackingField: 4
+  _shotDelay:
+    <Icon>k__BackingField: {fileID: 1497706563, guid: cee3411c082140d49bce96eb51f00885, type: 3}
+    <IsSubstractModeOn>k__BackingField: 1
+    <Unit>k__BackingField: 2
+    <OverrideDefaultRarity>k__BackingField: 0
+    <Rarity>k__BackingField: 0
+    <CanBeUpgraded>k__BackingField: 1
+    <Value>k__BackingField: 0.25
+    _alwaysUseMinValueForUpgrade: 0
+    _hasUnlimitedMaxValue: 0
+    _floatMinMaxRange:
+      <Min>k__BackingField: 0.25
+      <Max>k__BackingField: 0.08
+    _floatRangeOfPossibleValuesForUpgrade:
+      <Min>k__BackingField: 0.03
+      <Max>k__BackingField: 0.05
+  _maxHealth:
+    <Icon>k__BackingField: {fileID: -644498185, guid: cee3411c082140d49bce96eb51f00885, type: 3}
+    <IsSubstractModeOn>k__BackingField: 0
+    <Unit>k__BackingField: 0
+    <OverrideDefaultRarity>k__BackingField: 0
+    <Rarity>k__BackingField: 0
+    <CanBeUpgraded>k__BackingField: 1
+    <Value>k__BackingField: 45
+    _alwaysUseMinValueForUpgrade: 0
+    _hasUnlimitedMaxValue: 0
+    _intMinMaxRange:
+      <Min>k__BackingField: 45
+      <Max>k__BackingField: 245
+    _intRangeOfPossibleValuesForUpgrade:
+      <Min>k__BackingField: 35
+      <Max>k__BackingField: 55
+  _healthRegeneration:
+    <Icon>k__BackingField: {fileID: -1115999999, guid: cee3411c082140d49bce96eb51f00885, type: 3}
+    <IsSubstractModeOn>k__BackingField: 0
+    <Unit>k__BackingField: 0
+    <OverrideDefaultRarity>k__BackingField: 0
+    <Rarity>k__BackingField: 0
+    <CanBeUpgraded>k__BackingField: 1
+    <Value>k__BackingField: 1.5
+    _alwaysUseMinValueForUpgrade: 0
+    _hasUnlimitedMaxValue: 0
+    _floatMinMaxRange:
+      <Min>k__BackingField: 1.5
+      <Max>k__BackingField: 10
+    _floatRangeOfPossibleValuesForUpgrade:
+      <Min>k__BackingField: 1.5
+      <Max>k__BackingField: 2.5
+  _playerDetectionRadius: 15
+  _droneAttackRadius: 7.5
+  _combatOrbitRadius: 3.5
+  _anchorInnerRadius: 2.5
+  _anchorOuterRadius: 4
+  _droneHoverHeight: 1.25
+  _flightSpeed: 13
+  _returnCatchupSpeed: 22
+  _combatOrbitSpeed: 3.8
+  _rotationSpeed: 540
+  _respawnCooldown: 10
+  _regenerationInterval: 1
+  _postKillRetargetDelay: 0.25
+  _tracerSpeed: 70

@@ -68,7 +68,7 @@ Before updating or creating system documentation, read:
    - For each eligible completed implementation:
      - Read the plan and summary in full.
      - Identify all touched source files, ScriptableObjects, prefabs, scenes, and Reflex DI installers.
-     - Map those domains to existing system documents under .agents/context/game-systems/ (for example, power-ups-system.md, health-system.md, vfx-system.md, dev-console-system.md, player-system.md, di-and-boot-flow-system.md, input-system.md).
+     - Map those domains to existing system documents under .agents/context/game-systems/ (for example, power-ups-system.md, health-system.md, vfx-system.md, dev-console-system.md, player-system.md, di-and-game-flow-system.md, input-system.md).
      - Determine whether the implementation:
        - Modifies or extends one or more existing documented systems (update those existing `*-system.md` files in place), and/or
        - Introduces a distinct new gameplay or architectural system that warrants a new .agents/context/game-systems/<name>-system.md file (guided by .agents/skills/document-system/SKILL.md and .agents/skills/document-system/templates/system-document-template.md).
@@ -83,7 +83,7 @@ Before updating or creating system documentation, read:
      - Update Reading Map with newly added or modified scripts, configs, prefabs, shaders, related runtime integrations, and cross-referenced system docs.
      - Update Architecture and Data Flow (core components, key interfaces, centralized constants, and step-by-step runtime flows).
      - Update Rules and Invariants (enum serialization stability, fail-fast validation, event ordering, pooling/tween cleanup, and performance constraints).
-     - Update Extension Points and Testing Implications (including new dev console commands or verification checks).
+     - Update Extension Points and Testing Implications (including new dev console commands, existing test references for user-requested runs or git-commit, and manual verification checks without instructing automatic test creation/execution after edits).
      - Update Integration Notes (upstream dependencies, downstream consumers, and coupling risks) and Known Risks and Open Questions (removing resolved limitations and adding new known limitations or follow-ups).
    - Apply the quality criteria from .agents/skills/agent-docs-review/SKILL.md so the resulting documentation remains detailed, accurate, concise, and immediately useful for future agents.
 

@@ -14,6 +14,8 @@ namespace Assets.Scripts.Enemies.Base
         [SerializeField, Range(0, 360)] private float _attackArcAngle = 60f;
         [SerializeField] private float _attackRange = 1f;
 
+        private readonly Collider[] _attackRangeBuffer = new Collider[16];
+
         private Enemy _enemy;
         private IAttackAnimationPlayer _attackAnimationPlayer;
         private Collider _currentAttackedTarget;
@@ -60,7 +62,8 @@ namespace Assets.Scripts.Enemies.Base
         {
             if (!_enemy.IsMaterializing
                 && CanAttackTarget(_currentAttackedTarget)
-                && _currentAttackedTarget.TryGetComponent(out IDamageable damageable))
+                && (_currentAttackedTarget.TryGetComponent(out IDamageable damageable)
+                    || (_damageableFromParent(_currentAttackedTarget, out damageable))))
             {
                 damageable.TakeDamage(_enemy.Config.Damage);
             }
@@ -68,9 +71,20 @@ namespace Assets.Scripts.Enemies.Base
             _currentAttackedTarget = null;
         }
 
+        private static bool _damageableFromParent(Collider target, out IDamageable damageable)
+        {
+            damageable = target.GetComponentInParent<IDamageable>();
+            return damageable != null;
+        }
+
         private bool CanAttackTarget(Collider target)
         {
-            if (target == null)
+            if (target == null || !target.enabled)
+            {
+                return false;
+            }
+
+            if (!IsTargetAuthorizedForAttack(target))
             {
                 return false;
             }
@@ -93,7 +107,7 @@ namespace Assets.Scripts.Enemies.Base
                     float distanceToTarget = toTarget.magnitude;
 
                     Ray ray = new Ray(transform.position, toTarget.normalized);
-                    if (Physics.Raycast(ray, out RaycastHit rayHit, distanceToTarget, TerrainLayers.All)
+                    if (Physics.Raycast(ray, out RaycastHit rayHit, distanceToTarget, TerrainLayers.All, QueryTriggerInteraction.Ignore)
                         && rayHit.collider != target)
                     {
                         return false;
@@ -106,17 +120,38 @@ namespace Assets.Scripts.Enemies.Base
             return false;
         }
 
+        private bool IsTargetAuthorizedForAttack(Collider target)
+        {
+            int targetMask = 1 << target.gameObject.layer;
+            if ((targetMask & EntityLayers.Player.value) != 0)
+            {
+                return true;
+            }
+
+            if (_enemy.Config != null && _enemy.Config.IsMovingByCrawling)
+            {
+                return false;
+            }
+
+            return _enemy.AggroDroneTarget != null
+                && _enemy.AggroDroneTarget.IsTargetable
+                && target == _enemy.AggroDroneTarget.HurtboxCollider;
+        }
+
         private Collider GetAttackedColliderIfInRange(Collider target)
         {
-            Collider[] colliders = Physics.OverlapSphere(
+            int hitCount = Physics.OverlapSphereNonAlloc(
                 transform.position,
                 _attackRange,
-                1 << target.gameObject.layer
-            );
+                _attackRangeBuffer,
+                1 << target.gameObject.layer,
+                QueryTriggerInteraction.Collide);
 
-            for (int i = 0; i < colliders.Length; i++)
+            for (int i = 0; i < hitCount; i++)
             {
-                if (colliders[i] == target)
+                Collider candidate = _attackRangeBuffer[i];
+                _attackRangeBuffer[i] = null;
+                if (candidate == target)
                 {
                     return target;
                 }

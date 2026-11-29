@@ -1,4 +1,6 @@
 interface:
   display_name: "Unity Testing"
-  short_description: "Apply Unity Test Framework EditMode, PlayMode, and NUnit patterns"
+  short_description: "Apply Unity EditMode, PlayMode, and NUnit test patterns"
   default_prompt: "Use $unity-testing to apply Unity Test Framework EditMode/PlayMode lifecycle, coroutine, and NUnit assertions."
+policy:
+  allow_implicit_invocation: false

@@ -46,7 +46,9 @@ Review checklist:
 2. Avoids duplicate logic that already exists elsewhere.
 3. Handles nulls and missing optional components (VFX/audio) safely while allowing required mechanical dependencies to fail fast.
 
-### 3. Test Case Drafting
+### 3. Test Case Drafting (User-Requested Only)
+
+Apply only when the user explicitly requests automated test authoring or test drafting:
 
 - Generate scenario tables for enemy spawning, wave progression, and combat resolution.
 - Propose edge-case tests for projectile collisions, damage numbers, and status effects.
@@ -80,8 +82,8 @@ Review checklist:
 
 ### Validate in Layers
 
-1. Compile validation (`dotnet build`).
-2. Unit or scenario checks for logic correctness.
+1. Compile validation (`dotnet build`) and coding-standards linting (`check-architecture.ps1`).
+2. Automated unit or scenario test execution (ONLY when explicitly requested by the user or required by `git-commit`).
 3. In-editor play validation for vehicle feel, camera responsiveness, and UX.
 4. Balance sanity check with a small metric set.
 
@@ -110,7 +112,7 @@ Review checklist:
 1. Failure mode: Architecture drift toward direct references.
    Mitigation: Enforce interface-based dependencies and installer bindings.
 2. Failure mode: Wave/combat sequence regressions.
-   Mitigation: Add event-order checks for wave start, wave end, unit death, and score updates.
+   Mitigation: Verify event ordering in source and manual Play Mode for wave start, wave end, unit death, and score updates (add automated regression tests only when requested).
 3. Failure mode: Hidden balance spikes.
    Mitigation: Cap parameters and compare against known baseline waves.
 4. Failure mode: Designer-unfriendly workflows.
@@ -120,15 +122,15 @@ Review checklist:
 
 1. Context: Mention the exact system and target files.
 2. Constraints: DI via interfaces, no singleton reintroduction, zero GC allocations in hot paths.
-3. Requested output: Minimal diff plus reasoning and test plan.
-4. Validation ask: Compile check, regression risks, and manual test steps.
+3. Requested output: Minimal diff plus reasoning and manual verification steps.
+4. Validation ask: Compile check, standards lint, regression risks, and manual Play Mode check steps.
 
 ## Pull Request Review Checklist (AI-Related)
 
 1. Architecture: DI and interfaces respected.
 2. Mechanics: Combat flow, wave transitions, and damage logic still correct.
 3. Data: Inspector setup remains clear and editable.
-4. Testing: Includes edge cases and regression checks.
+4. Verification: Compilation and standards clean; edge cases and regression risks reviewed (automated tests added/run only if requested).
 5. Risk: Notes assumptions and unresolved uncertainties.
 
 ## When to Ask the User Instead of Guessing

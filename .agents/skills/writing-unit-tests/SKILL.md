@@ -1,6 +1,7 @@
 ---
 name: writing-unit-tests
-description: "Use when: applying contract-first unit test craft — one behavioral claim per test, independent expected-value oracles without copying production math, strict Arrange-Act-Assert structure, and deterministic boundaries (companion skill chained by unity-write-tests in Step 3; use unity-write-tests as the primary entry point in Car Survivors)."
+description: "Use when: the user explicitly requests test authoring and you are applying contract-first unit test craft — one behavioral claim per test, independent expected-value oracles without copying production math, strict Arrange-Act-Assert structure, and deterministic boundaries (user-requested-only companion skill chained by unity-write-tests in Step 3)."
+disable-model-invocation: true
 ---
 
 # Writing unit tests

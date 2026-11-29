@@ -1,6 +1,7 @@
 ---
 name: unity-write-tests
-description: "Use when: designing, writing, extending, or repairing thorough EditMode or PlayMode automated tests in Car Survivors. Orchestrates unity-testability, code-testing, writing-unit-tests, unity-testing, test-anti-patterns, and verification-before-completion under Car Survivors NUnit, Reflex DI, and coding standards. Triggers: write tests, add unit tests, test suite, EditMode tests, PlayMode tests, improve test coverage, testability review."
+description: "Use when: the user explicitly requests designing, writing, extending, or repairing thorough EditMode or PlayMode automated tests in Car Survivors. Never run autonomously after feature or bugfix edits. Orchestrates unity-testability, code-testing, writing-unit-tests, unity-testing, test-anti-patterns, and verification-before-completion under Car Survivors NUnit, Reflex DI, and coding standards. Triggers: write tests, add unit tests, test suite, EditMode tests, PlayMode tests, improve test coverage, testability review."
+disable-model-invocation: true
 ---
 
 # Unity Write Tests (Meta-Skill)
@@ -44,6 +45,7 @@ Before designing or writing tests, load context from:
 
 ## Gate 0: Authority, Lifecycle & Scope Check
 
+0. **User-Requested Only Guardrail:** Never invoke this skill or author/run new tests automatically during normal feature, refactor, or bugfix work. Execute test creation or test-runner execution ONLY when the user explicitly requests tests (except repairing compilation or contract mismatches in existing tests broken by an authorized production edit, without adding new tests or running the test suite unless requested).
 1. Check .agents/context/implementations/plans/ to see whether an approved plan or specification already authorizes the test suite (for example *-tests-spec.md or *-plan.md).
 2. For non-trivial new test suites or any change that introduces a runtime testability seam, follow the AGENTS.md Implementation Lifecycle:
    - Draft or update the plan/spec under .agents/context/implementations/plans/ before editing C# files.

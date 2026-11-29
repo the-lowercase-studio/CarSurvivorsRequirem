@@ -46,6 +46,39 @@ namespace Assets.Scripts.HealthSystem
             }
         }
 
+        public void ConfigureRegeneration(float maxRegenerationAmount, float startRegenerationDelay)
+        {
+            if (float.IsNaN(maxRegenerationAmount) || float.IsInfinity(maxRegenerationAmount) || maxRegenerationAmount < 0f)
+            {
+                return;
+            }
+
+            if (float.IsNaN(startRegenerationDelay) || float.IsInfinity(startRegenerationDelay) || startRegenerationDelay < 0f)
+            {
+                return;
+            }
+
+            MaxRegenerationAmount = maxRegenerationAmount;
+            StartRegenerationDelay = startRegenerationDelay;
+            CurrentRegenerationAmount = maxRegenerationAmount;
+
+            if (CurrentRegenerationDelay <= 0f)
+            {
+                CurrentRegenerationDelay = startRegenerationDelay;
+            }
+            else if (CurrentRegenerationDelay > startRegenerationDelay)
+            {
+                CurrentRegenerationDelay = startRegenerationDelay;
+            }
+        }
+
+        public override void ResetToFullHealth()
+        {
+            CurrentRegenerationAmount = MaxRegenerationAmount;
+            CurrentRegenerationDelay = StartRegenerationDelay;
+            base.ResetToFullHealth();
+        }
+
         private void RegenerationProcess(float deltaTime)
         {
             if (CurrentRegenerationDelay > 0)

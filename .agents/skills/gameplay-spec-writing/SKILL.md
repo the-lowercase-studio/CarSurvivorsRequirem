@@ -54,7 +54,7 @@ Before writing a spec, load context from:
 5. Implementation Breakdown (Phases & Steps)
    - Break down the work into discrete Phases (stories) and atomic Steps (tasks).
    - Invariant: Every step must leave the project compiling cleanly with `dotnet build` and functional.
-   - Include specific verification checks for each step (unit tests, compilation, manual playmode checks).
+   - Include specific verification checks for each step (compilation, standards lint, and manual Unity Editor playmode checks; do NOT include automated test creation or test-runner steps unless the user explicitly requested tests).
 
 6. Architectural Self-Review
    - Review against .agents/context/project-coding-standards.md.

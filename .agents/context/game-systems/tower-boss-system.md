@@ -12,6 +12,7 @@ It is not responsible for mobile pathfinding or pursuit steering (handled by mob
 
 - Shared Tower Boss core & Arena:
   - Assets/Scripts/Enemies/Bosses/BossEncounterService.cs
+  - Assets/Scripts/Enemies/Bosses/IBossCombatTarget.cs
   - Assets/Scripts/Enemies/Bosses/Constants/BossEncounterConstants.cs
   - Assets/Scripts/Enemies/Bosses/Towers/TowerBossBase.cs
   - Assets/Scripts/Enemies/Bosses/Towers/Constants/TowerBossConstants.cs
@@ -79,14 +80,15 @@ It is not responsible for mobile pathfinding or pursuit steering (handled by mob
   - DI installer: Assets/Scripts/ReflexDI/DefaultGameplaySceneInstaller.cs
 - Related docs:
   - .agents/context/game-systems/golem-boss-system.md
+  - .agents/context/game-systems/drone-skill-system.md
   - .agents/context/game-systems/enemies-system.md
   - .agents/context/game-systems/enemy-spawning-and-waves-system.md
-  - .agents/context/game-systems/grid-system.md
+  - .agents/context/game-systems/navigation-system.md
   - .agents/context/game-systems/health-system.md
   - .agents/context/game-systems/ui-system.md
   - .agents/context/game-systems/vfx-system.md
   - .agents/context/game-systems/audio-system.md
-  - .agents/context/game-systems/spawners-system.md
+  - .agents/context/game-systems/spawners-and-pooling-system.md
   - .agents/context/game-systems/interactables-system.md
 - Related agents or instructions:
   - .agents/skills/document-system/SKILL.md
@@ -114,7 +116,7 @@ It is not responsible for mobile pathfinding or pursuit steering (handled by mob
   - RailgunTowerStateMachine & States: Manages RailgunIdleState, RailgunCooldownState (turret tracks player during cooldown and cycles attacks), RailgunLaserSweepState, RailgunChasingLaserState, RailgunExplosiveCrossBurstState, and RailgunDefeatedState.
   - RailgunLaserSweepState (Attack 1): Telegraphs the entire sweep arc (90 deg normal, 110 deg enraged, 22m radius) with `ReusableSweepArcIndicator` (`ArcTelegraphIndicator`, built with `IndicatorConstants.DEFAULT_ARC_BORDER_WIDTH = 0.25f` and `DEFAULT_ARC_SEGMENTS = 32`) for 1.5s in normal phase or 0.75s on enrage pass 1 (0.45s re-aim warning before enrage pass 2) while aiming the turret at the sector centerline and smoothly tilting `RailgunHead` downward toward the arc base, then keeps `ReusableSweepArcIndicator` visible and drives `ArcLaserBeam` (`RailgunArcLaserBeam`, 32-segment dual-mesh aerial fan from `MuzzlePosition` plus ground band using `ARC_LASER_MIN_RADIUS = 0.25f`, `ARC_LASER_MUZZLE_HALF_WIDTH = 0.3f`, `ARC_LASER_BAND_VISUAL_HALF_DEPTH = 0.65f`) radially outward from 0m to 22m over 2.4s (1 normal pass) or 1.7s per pass (2 enraged passes) while pitching the barrel upward synchronously (suppressing barrel recoil punch so pitch motion stays smooth, gated by `SWEEP_PITCH_MIN_HORIZ_DISTANCE = 4.5f`), dealing 28 damage once per pass along the advancing annular sector (width 2.6m, `BEAM_HITBOX_HEIGHT = 2.5f`, `BEAM_GROUND_Y_OFFSET = 0.1f`, `ARC_LASER_HITBOX_TOLERANCE_SQR = 0.0025f`) via `IDamageable` deduplication and smoothly blending barrel pitch back to neutral over `BARREL_PITCH_RESET_DURATION = 0.35f` on completion.
   - RailgunChasingLaserState (Attack 2): Locks `ChaseAnchor` onto the player's clamped XZ position for 0.6s, then moves `ReusableChaseIndicator` + `ChaseBeamLine` toward the player for 4.0s at `Attack2NormalSpeedRatio` (0.58x authored in RailgunTowerConfig.asset, 0.85x SO default) or `Attack2EnrageSpeedRatio` (0.68x authored, 1.15x SO default) of `PlayerMaxForwardSpeed`, pausing in place whenever the center reaches within `CHASE_CENTER_HOLD_DISTANCE = 0.35f` (`0.1225f` squared) of the player's XZ center until the player collider exits the circle radius, pulsing 14 damage every 0.35s within 2.24m (normal) or 4.0m (enraged) radius.
-  - RailgunExplosiveCrossBurstState (Attack 3): Pre-generates staggered parabolic orb targets (4 orbs normal / 7 orbs enraged authored in RailgunTowerConfig.asset; 2 / 4 SO defaults) inside an invisible scatter circle (`Attack3TargetOffsetMax = 11.5m`, `Attack3TargetOffsetMin = 0m`) initially centered on the player (pulled gently inward near arena borders via `CROSS_BURST_ZONE_CENTER_EDGE_PULL_FACTOR = 0.45f` so corner shots retain spread) and clamped within `ArenaRadius - ARENA_EDGE_SAFETY_MARGIN` (`2m`), sampling up to `CROSS_BURST_TARGET_SAMPLE_ATTEMPTS = 48` (with `CROSS_BURST_BEST_CANDIDATE_ATTEMPTS = 32` best-candidate fallback) to enforce `Attack3MinTargetSpacing` (`6.2m`) XZ separation between landing centers before sorting monotonically by tower-relative azimuth for a smooth one-way sweep. Smoothly pre-aims turret yaw (`CROSS_BURST_PRE_AIM_DEG_PER_SEC = 240f`, clamped `0.12s-0.35s`) and elevates the barrel to `CROSS_BURST_BARREL_PITCH_DEGREES = 10f`, fires via `RailgunOrbPool` with non-oscillating burst recoil (`4.5 deg` barrel / `0.16m` housing, max `0.17s`) while smoothly panning yaw across the 0.2s stagger interval, and resets barrel pitch to neutral (`0.35s`) on completion. Each detonation checks a 2.4m center impact sphere: if the player is hit, deals 38 center damage and suppresses wave splitting for that orb; if avoided, launches a bidirectional 0/180 deg wave pair via `RailgunWavePool` (12m half-length, 2.2m width, `WAVE_FRONT_DEPTH = 1.2f`, 26 m/s, 24 damage with shared per-detonation `IDamageable` deduplication) along randomized intersecting angles.
+  - RailgunExplosiveCrossBurstState (Attack 3): Pre-generates staggered parabolic orb targets (4 orbs normal / 7 orbs enraged authored in RailgunTowerConfig.asset; 2 / 4 SO defaults) inside an invisible scatter circle (`Attack3TargetOffsetMax = 11.5m`, `Attack3TargetOffsetMin = 0m`) initially centered on the player (pulled gently inward near arena borders via `CROSS_BURST_ZONE_CENTER_EDGE_PULL_FACTOR = 0.45f` so corner shots retain spread) and clamped within `ArenaRadius - ARENA_EDGE_SAFETY_MARGIN` (`2m`), sampling up to `CROSS_BURST_TARGET_SAMPLE_ATTEMPTS = 48` (with `CROSS_BURST_BEST_CANDIDATE_ATTEMPTS = 32` best-candidate fallback) to enforce `Attack3MinTargetSpacing` (`6.2m`) XZ separation between landing centers before sorting monotonically by tower-relative azimuth for a smooth one-way sweep. Smoothly pre-aims turret yaw (`CROSS_BURST_PRE_AIM_DEG_PER_SEC = 240f`, clamped `0.12s-0.35s`) and elevates the barrel to `CROSS_BURST_BARREL_PITCH_DEGREES = 10f`, fires via `RailgunOrbPool` with non-oscillating burst recoil (`4.5 deg` barrel / `0.16m` housing, max `0.17s`) while smoothly panning yaw across the 0.2s stagger interval, and resets barrel pitch to neutral (`0.35s`) on completion. Each detonation checks a 2.4m center impact sphere: a hit on the player or any drone applies 38 center damage to each unique hit target and suppresses wave splitting for that orb. Without a center hit it launches a bidirectional 0/180 deg wave pair via `RailgunWavePool` (12m half-length, 2.2m width, `WAVE_FRONT_DEPTH = 1.2f`, 26 m/s, 24 damage with shared per-detonation `IDamageable` deduplication) along randomized intersecting angles.
   - RailgunDefeatedState: Stops visuals/indicators and returns all active orbs and waves to pools upon defeat (while TowerBossBase.Health_OnNoHealth handles death VFX, EXP drop, OnBossDefeated emission, and deactivation, and state transition calls Exit() to stop active coroutines).
   - RailgunOrbPool / RailgunOrbProjectile & RailgunWavePool / RailgunLinearWaveHitbox: Zero-GC pools and pooled combat objects. RailgunLinearWaveHitbox synchronizes paired positive/negative RectangularTelegraphIndicators with swept non-tunneling OverlapBoxNonAlloc damage checks and single-hit HashSet deduplication.
   - RailgunTowerConfigSO: Extends TowerBossConfigSO with Attack 1-3 sweep, chase, orb volley, and bidirectional wave tuning parameters.
@@ -122,6 +124,7 @@ It is not responsible for mobile pathfinding or pursuit steering (handled by mob
 - Key interfaces:
   - ITowerBoss: Shared tower boss contract extending IBossCombatTarget and IKnockable, exposing BaseConfig, TurretHousing, BarrelPivotHeight, PlayerPosition, StartEncounter, ResetEncounter, GetTurretAimRotation, SetTurretAimRotation, SnapTurretAim, UpdateTurretAim, GetBarrelPitchDegrees, SetBarrelPitch, ResetBarrelPitch, and OnBossDefeated.
   - IMortarTowerBoss & IRailgunTowerBoss: Tower-specific extensions of ITowerBoss for configs, pools, indicators, beams, coroutines, and state transitions.
+  - IBossAttackPointsProvider: RailgunTowerBoss appends the enabled, active leg colliders from _legColliders via CollectAttackPointColliders(List<Collider> destination). Drones target each box's transformed center and send positional hits to the shared TowerBossBase damage receiver.
   - IEncounterArenaController: Contract for arena center (`ArenaCenter`), bounds, leash state, direct engagement notification, and encounter lifecycle events.
   - IMortarTowerState & IRailgunTowerState: State lifecycle contracts (Enter, Exit, Update, FixedUpdate).
   - IMortarShellProjectile / IMortarShellPool / IMortarBoulderHitbox: Mortar combat and pooling contracts.
@@ -139,6 +142,7 @@ It is not responsible for mobile pathfinding or pursuit steering (handled by mob
 
 - Knockback immunity: TowerBossBase implements IKnockable but ignores all knockback impulses in ApplyKnockBack, preserving immovable architectural stability.
 - Grid footprint reservation: MortarTowerBoss blocks a 5x5 cell square; RailgunTowerBoss uses dual-leg OBB bounds from its two LegCollider BoxColliders so the central arch remains navigable in GridManager.
+- Tower aim and attack patterns use PlayerPosition. Mortar shell blasts and boulder hitboxes, Railgun sweeps, chasing laser ticks, cross-burst centers, and linear waves query EntityLayers.PlayerAndAllies with trigger support for drone hurtboxes.
 - Boundary visual scaling: The perimeter border indicator scale is calculated as arenaRadius / IndicatorConstants.CIRCLE_MESH_RADIUS because CircleBorder.fbx has a native radius of 1m.
 - Material Property Blocks for enrage: Enrage color overrides must use MaterialPropertyBlock to avoid runtime material cloning and leaks.
 - Zero-GC pooling & swept detection: Mortar shells, Railgun orbs, and Railgun linear waves must always be leased from their pools and returned cleanly on reset/defeat. Wave hitboxes must perform swept segment OverlapBoxNonAlloc checks between previous and current distances so fast waves cannot tunnel over stationary or fast-moving cars.
@@ -152,6 +156,7 @@ It is not responsible for mobile pathfinding or pursuit steering (handled by mob
   - Reuse EncounterArenaController, IArenaLeashWarningPresenter, and ICinemachineCombatFollowOffsetController unchanged.
 - Scene tower count scaling:
   - Place additional Tower Bosses at least 50 meters apart (for 22m arena radii) and set BossEncounterService._requiredTowersForGolemSpawn to match the authored tower count in the scene.
+- Manual checks with DroneSkill cover targeting both Railgun legs, positional damage numbers, and the center-hit and split-wave outcomes when the player and drones are within range.
 
 ## Integration Notes
 
@@ -161,6 +166,7 @@ It is not responsible for mobile pathfinding or pursuit steering (handled by mob
   - CinemachineVirtualCamera / CinemachineFollow is offset by CinemachineCombatFollowOffsetController.
 - Downstream consumers:
   - BossHUDPresenter consumes ITowerBoss via IBossHUDSource and OnPresentationChanged.
+  - DroneTargetCoordinator can assign drones to separate Railgun legs. BossEncounterService reports one engaged target for the tower, and NukeEffectService applies its damage once to that boss.
   - AudioClipPlayer and VFXPlayer instances on tower roots and pooled projectiles play configured SFX/VFX through MainMixer Master.
   - BossEncounterService tracks DefeatedTowersCount / RequiredTowersCount (2 in RuinedBloodCity.unity) to spawn GolemBoss, and answers `MapInteractablesSpawner` `IsPositionWithinAnyTowerArena` queries at scene start.
 - Cross-system coupling risks:

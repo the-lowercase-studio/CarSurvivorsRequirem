@@ -5,7 +5,7 @@ description: "Use when: the user requests a comprehensive Car Survivors pre-comm
 
 # Unity Pre-Commit Gate
 
-Verify the changed scope with six gates. Verification does not itself authorize repairs, commits, or unrelated cleanup.
+Verify the changed scope with six gates. Verification does not itself authorize repairs, commits, or unrelated cleanup, and does not run automated tests unless explicitly requested by the user or invoked via `git-commit`.
 
 ## Required Sources
 

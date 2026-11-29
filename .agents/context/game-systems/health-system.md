@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Health system owns mutable health state, alive/dead state, health change events, optional player regeneration, slider-based world-space health presentation, and cascading armor plate UI presentation attached to the player health bar.
+The Health system owns mutable health state, alive/dead state, health change events, optional regeneration for the player and combat drones, world-space health bars, and the armor plate UI on the player health bar.
 
 It does not own damage calculation, target selection, enemy/player death presentation, armor state or absorption math, damage numbers, experience payout, VFX, audio, or pooling. Those systems consume IHealth, IHealthy, or IDamageable contracts and react to health events.
 
@@ -19,6 +19,7 @@ It does not own damage calculation, target selection, enemy/player death present
 - Prefabs and authored assets:
   - Assets/Prefabs/UI/HealthBarCanvas.prefab
   - Assets/Prefabs/Player/Player.prefab
+  - Assets/Prefabs/Skills/Drone/Drone.prefab
   - Assets/Prefabs/Collectibles/Armor.prefab
   - Assets/ScriptableObjects/Collectibles/PowerUps/ArmorConfig.asset
 - Automated tests:
@@ -33,6 +34,7 @@ It does not own damage calculation, target selection, enemy/player death present
   - Assets/Scripts/Player/PlayerManager.cs
   - Assets/Scripts/Player/PlayerDamagedHandler.cs
   - Assets/Scripts/Player/PlayerDeathHandler.cs
+  - Assets/Scripts/Skills/PlayerSkills/Drone/CombatDrone.cs
   - Assets/Scripts/PowerUps/Shield/BubbleShieldService.cs
   - Assets/Scripts/PowerUps/Armor/ArmorService.cs
   - Assets/Scripts/PowerUps/Config/ArmorConfigSO.cs
@@ -47,6 +49,7 @@ It does not own damage calculation, target selection, enemy/player death present
   - .agents/context/project-coding-standards.md
   - .agents/context/ai-game-dev-best-practices.md
   - .agents/context/game-systems/enemies-system.md
+  - .agents/context/game-systems/drone-skill-system.md
   - .agents/context/game-systems/damage-numbers-system.md
   - .agents/context/game-systems/player-system.md
   - .agents/context/game-systems/power-ups-system.md
@@ -59,7 +62,7 @@ It does not own damage calculation, target selection, enemy/player death present
 
 - Core components:
   - Health is the base MonoBehaviour implementation of IHealth. It stores MaxHealth, CurrentHealth, alive state (_isAlive), and the events used by gameplay and UI.
-  - RegenativeHealth (note the spelling in filename and class name) inherits Health and adds timed automatic healing through Update -> AdvanceRegeneration(float deltaTime) when current health is below max health. It heals only base player IHealth and never regenerates Armor plates.
+  - RegenativeHealth inherits Health and adds timed automatic healing through Update and AdvanceRegeneration(float deltaTime) when current health is below max health. It heals the owning health component. ArmorService owns player armor plates.
   - HealthBar requires a Unity Slider, reads a serialized Health reference, synchronizes slider max/value from MaxHealth/CurrentHealth and applies the gradient fill color via SyncHealthDisplay() in both OnEnable and UpdateSlider_OnHealthChanged, supports external fill color overrides (SetColorOverride and ClearColorOverride used by BubbleShieldService), and shakes on health decrease through DOTween using HealthConstants.
   - ArmorPlatesView is attached to the player's world-space HealthBarCanvas alongside HealthBar. It validates a serialized _baseHealthBarRect and an array of 3 ArmorPlateItemView elements in Awake(), computes proportional plate widths from ArmorConfigSO, positions plates on the screen-right side of the health bar at the same vertical center height, enforces Canvas sibling indices so newer plates render on top of older plates, updates plate visibility and fill ratios, and triggers DOTween position shake feedback on armor hits.
   - ArmorPlateItemView represents an individual armor plate mini-bar with a background Image and a horizontally filled foreground Image (_fillImage.fillOrigin = Image.OriginHorizontal.Right) that depletes from the outer right edge inward toward the base health bar.
@@ -68,7 +71,7 @@ It does not own damage calculation, target selection, enemy/player death present
 - Key interfaces:
   - IHealth exposes CurrentHealth, mutable MaxHealth, health change events (OnHealthChanged, OnHealthDecreased, OnHealthIncreased, OnNoHealth), DecreaseHealth, IncreaseHealth, and IsAlive.
   - IRegenativeHealth extends IHealth with regeneration amount and delay state.
-  - IHealthy exposes an IHealth Health property and is implemented by Enemy, PlayerManager, and IPlayerManager.
+  - IHealthy exposes an IHealth Health property. Enemy, PlayerManager, and CombatDrone implement it.
   - IDamageable exposes TakeDamage and TakeFullHpDamage; current player and enemy implementations reduce health through their owned IHealth.
 - Centralized constants:
   - HealthConstants (Assets/Scripts/HealthSystem/Constants/HealthConstants.cs):
@@ -82,13 +85,16 @@ It does not own damage calculation, target selection, enemy/player death present
   - Aggregate Event Forwarding Chain: Health.OnEnable subscribes InvokeOnHealthChanged to its own narrow events: OnHealthDecreased, OnHealthIncreased, and OnNoHealth. Raising any of these narrow events automatically invokes OnHealthChanged to notify general observers (such as HealthBar). These subscriptions are unsubscribed in OnDisable to avoid duplicate forwarding across re-enable cycles of pooled objects.
   - Health.DecreaseHealth exits when already dead or when incoming damage is non-positive or non-finite (<= 0, NaN, Infinity). If remaining health is greater than incoming damage, it subtracts the value and raises OnHealthDecreased; otherwise it sets health to zero, marks dead (_isAlive = false), and raises OnNoHealth.
   - Health.IncreaseHealth exits when dead, when incoming heal is non-positive or non-finite (<= 0, NaN, Infinity), or when CurrentHealth >= MaxHealth. Otherwise it clamps the resulting health to MaxHealth and, when health increases, raises OnHealthIncreased (which forwards OnHealthChanged).
-  - RegenativeHealth.OnEnable resets regeneration amount and delay from serialized values after base health reset.
+  - Health.UpdateMaxHealth(float newMaxHealth, bool adjustCurrentByDelta = true) accepts a finite positive maximum. For living entities it adds a positive max-health increase to CurrentHealth when requested and clamps CurrentHealth to the new maximum. It raises OnHealthChanged directly after an accepted update. Dead entities stay dead.
+  - Health.ResetToFullHealth() sets alive state and CurrentHealth to MaxHealth and raises OnHealthChanged directly. The RegenativeHealth override restores the regeneration amount and delay before calling the base method.
+  - RegenativeHealth.OnEnable resets regeneration amount and delay from serialized values after base health reset. ConfigureRegeneration(float maxRegenerationAmount, float startRegenerationDelay) accepts finite nonnegative values and updates the live amount. It restarts an expired timer or clamps the remaining delay to the new interval.
   - RegenativeHealth.Update delegates to public void AdvanceRegeneration(float deltaTime) with Time.deltaTime. AdvanceRegeneration exits immediately when deltaTime is non-positive or non-finite (<= 0, NaN, Infinity), and otherwise runs RegenerationProcess(deltaTime) when CurrentHealth < MaxHealth and both MaxRegenerationAmount and StartRegenerationDelay are positive.
   - Regeneration Process: RegenativeHealth.RegenerationProcess checks if CurrentRegenerationDelay is greater than 0. If so, it decrements it by deltaTime. Otherwise, if CurrentHealth > 0 (preventing regeneration from dead state), it calls IncreaseHealth(MaxRegenerationAmount) and resets the delay to StartRegenerationDelay.
   - Enemy.SetBaseConfig / ApplyRuntimeConfig / OnGet set Health.MaxHealth from EnemyConfigSO.MaxHealth before or upon activation so Health.OnEnable resets CurrentHealth to the configured max health.
   - Enemy.TakeDamage spawns a damage number, decreases health, and only plays blood VFX when Health.IsAlive() remains true.
   - EnemyDeathHandler listens to Health.OnNoHealth, disables physical interaction and visuals, plays death feedback, spawns experience, and completes the pool-release sequence after VFX and audio finish.
   - PlayerManager.Awake caches IHealth from the player object. Player damage and death handlers use the injected IPlayerManager.Health reference.
+  - CombatDrone uses UpdateMaxHealth and ConfigureRegeneration for live stat upgrades. Deployment and respawn set MaxHealth and reset to full before enabling the drone health bar. Drone damage goes directly to its RegenativeHealth component.
   - PlayerDamagedHandler.TakeDamage evaluates combat protection in strict priority order:
     1. If _isPortalTransitionInvulnerable is true (during NextStagePortal or loadtier transition), returns immediately.
     2. If IBubbleShield.IsActive is true, calls _bubbleShield.NotifyDamageAbsorbed() and returns immediately.
@@ -108,10 +114,10 @@ It does not own damage calculation, target selection, enemy/player death present
 ## Rules and Invariants
 
 - Critical behavior rules:
-  - Health.OnEnable is the reset point for current health and alive state. Pooled or re-enabled objects come back alive at MaxHealth.
+  - Health.OnEnable resets health and alive state on pooled or re-enabled objects. Use ResetToFullHealth for explicit lifecycle resets on already-enabled components.
   - OnNoHealth is raised once per alive lifetime because _isAlive is set false before the event is invoked.
-  - OnHealthChanged is derived from OnHealthDecreased, OnHealthIncreased, and OnNoHealth; consumers should subscribe to the narrow event when they need a specific semantic.
-  - Dead health cannot be increased through IncreaseHealth; resurrection is not supported by the current contract.
+  - OnHealthChanged is forwarded from OnHealthDecreased, OnHealthIncreased, and OnNoHealth and also raised directly by max-health updates and full resets. Subscribe to a narrow event for damage, healing, or death specifically.
+  - IncreaseHealth and regeneration preserve the dead state. CombatDrone explicitly resets health at respawn.
   - Enemy health max is configured from EnemyConfigSO.MaxHealth on pool get. Player health and regeneration values are configured on the player RegenativeHealth component.
   - HealthBar depends on a concrete serialized Health reference, not IHealth, because Unity serializes the component reference.
   - ArmorPlatesView must fail fast in Awake() with InvalidOperationException if _baseHealthBarRect is null or if _plateViews does not contain exactly ArmorConstants.MAX_ARMOR_LEVEL (3) non-null ArmorPlateItemView references.
@@ -146,10 +152,10 @@ It does not own damage calculation, target selection, enemy/player death present
   - ArmorPlatesView requires _baseHealthBarRect and 3 ArmorPlateItemView references wired on Assets/Prefabs/UI/HealthBarCanvas.prefab.
   - DOTween is required for health bar and armor plate shake behavior.
 - Testing implications:
-  - Compile after C# edits with dotnet build Assembly-CSharp.csproj -p:BuildProjectReferences=false.
-  - EditMode test coverage is provided by 5 dedicated fixtures under Assets/Scripts/Editor/Tests/:
-    - Assets/Scripts/Editor/Tests/HealthTests.cs (Health initialization, clamping, event firing including full-heal clamping to MaxHealth, dead-state guards, and non-positive/NaN/Infinity rejection).
-    - Assets/Scripts/Editor/Tests/RegenativeHealthTests.cs (delay countdown, tick cadence, MaxHealth clamping, dead-state and non-positive guards).
+  - Targeted compilation uses dotnet build CarSurvivors.Runtime.csproj -p:BuildProjectReferences=false.
+  - Existing EditMode coverage under the test execution policy in AGENTS.md
+    - Assets/Scripts/Editor/Tests/HealthTests.cs covers initialization, clamping, events, dead-state guards, input validation, and live max-health changes.
+    - Assets/Scripts/Editor/Tests/RegenativeHealthTests.cs covers delay, tick cadence, clamping, dead-state guards, and live regeneration reconfiguration.
     - Assets/Scripts/Editor/Tests/HealthBarAndArmorViewsTests.cs (immediate OnEnable gradient color initialization, color overrides, slider binding, and ArmorPlatesView layout/depletion).
     - Assets/Scripts/Editor/Tests/ArmorPowerUpAndDamagePipelineTests.cs (ArmorService plate math and PlayerDamagedHandler priority pipeline).
     - Assets/Scripts/Editor/Tests/HealthAssetsIntegrityTests.cs (prefab and ScriptableObject asset wiring validation).
@@ -168,6 +174,7 @@ It does not own damage calculation, target selection, enemy/player death present
   - EnemyDeathHandler consumes OnNoHealth for death sequence, experience payout, and pool release completion.
   - PlayerDeathHandler and ArmorService consume OnNoHealth for death cleanup.
   - HealthBar consumes OnHealthChanged and optionally OnHealthDecreased for UI updates.
+  - CombatDrone consumes OnNoHealth for drone deactivation and the respawn countdown.
   - Damage numbers are currently produced by Enemy.TakeDamage, not by Health itself.
 - Cross-system coupling risks:
   - Changing when OnHealthChanged fires can break UI updates and any future aggregate health observers.

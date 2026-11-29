@@ -61,6 +61,7 @@ The system is not responsible for:
   - Assets/Scripts/Editor/Tests/EnemyCoreAndDeathTests.cs
   - Assets/Scripts/Editor/Tests/EnemyMovementControllerTests.cs
   - Assets/Scripts/Editor/Tests/EnemyCombatAndAnimatorTests.cs
+  - Assets/Scripts/Editor/Tests/EnemyDroneAggroTests.cs
   - Assets/Scripts/Editor/Tests/BarrelEnemyTests.cs
   - Assets/Scripts/Editor/Tests/EnemyDropsAndCollectibleNotifierTests.cs
   - Assets/Scripts/Editor/Tests/BossEncounterServiceTests.cs
@@ -102,13 +103,12 @@ The system is not responsible for:
   - .agents/context/game-systems/enemy-spawning-and-waves-system.md
   - .agents/context/game-systems/tower-boss-system.md
   - .agents/context/game-systems/golem-boss-system.md
-  - .agents/context/game-systems/flow-field-system.md
-  - .agents/context/game-systems/grid-system.md
-  - .agents/context/game-systems/spawners-system.md
+  - .agents/context/game-systems/navigation-system.md
+  - .agents/context/game-systems/spawners-and-pooling-system.md
   - .agents/context/game-systems/health-system.md
   - .agents/context/game-systems/collectibles-system.md
   - .agents/context/game-systems/power-ups-system.md
-  - .agents/context/game-systems/di-and-boot-flow-system.md
+  - .agents/context/game-systems/di-and-game-flow-system.md
   - .agents/context/game-systems/dev-console-system.md
   - .agents/context/project-coding-standards.md
 - Related agents or instructions:
@@ -123,10 +123,10 @@ The system is not responsible for:
   - Enemy: Aggregate root component for enemy GameObjects. Implements IHealthy, IDamageable, IKnockable, and IPoolable. Injects IInWorldSpaceSpawner<DamageNumbersSpawner, DamageNubmersSpawnerConfig> and ITimeFreezeState via Reflex (pre-activation via ReflexPrefabInstantiator). Caches root _collider = GetComponent<Collider>() and serialized _config into _baseConfig in Awake() (or overrides both _baseConfig and _config via SetBaseConfig(EnemyConfigSO) before activation when EnemiesSpawner applies an EnemySpawnInfo.ConfigOverride). Exposes ApplyRuntimeConfig(EnemyConfigSO) and ApplyTierShine(bool) to synchronize Health.MaxHealth, EnemyAnimator, and _tierShineController with Config.IsShiny in Awake(), OnGet(), and runtime config switches, and restores _baseConfig in OnRelease() if a temporary runtime config override was applied. Owns Swarm spawn materialization state (IsMaterializing, MaterializationToken, BeginMaterialization(float), SetMaterializationDuration(float), CompleteMaterialization(), scaled-time Update() shader progress driver, and ResetMaterializationState() on OnGet/OnRelease/OnDisable): while IsMaterializing is true, root _collider is disabled and TakeDamage, TakeFullHpDamage, and ApplyKnockBack return early. When active and alive (Health.IsAlive()), TakeDamage emits floating damage numbers in a hemisphere pattern, decrements health, and triggers blood VFX if still alive; ApplyKnockBack delegates to EnemyMovementController when neither IsFrozen nor IsMaterializing; and OnCanBeReleased fires when death sequences finish.
   - EnemyTierShineController: [ExecuteAlways] visual component attached to the root of all basic enemy prefabs (CrawlingZombie.prefab, StandingZombie.prefab, BarrelEnemy.prefab) with explicit serialized _targetRenderers (pointing to the body SkinnedMeshRenderer without runtime hierarchy fallback searches, per ADR-005), _isShineEnabled (default false), and _fallbackMaterializeHeight (default 1.6f). Tracks _hasAppliedShine and _hasAppliedMaterialize so that when neither shine nor materialization is active or dirty, RefreshPropertyBlocks() returns immediately with zero MaterialPropertyBlock allocations or writes (keeping standard wave enemies 100% SRP-Batcher compatible on the shared DefaultColors and Colors/Enemies materials using Custom/EnemySurface). When _isShineEnabled is true (driven by EnemyConfigSO.IsShiny on Tier 2 configs), writes EnemyVisualConstants.SHINE_ENABLED_PROPERTY_ID (_ShineEnabled = 1f) per compatible material slot via GetPropertyBlock/SetPropertyBlock. During Swarm spawn materialization (BeginMaterialization, SetMaterializeProgress, EndMaterialization), computes world-space vertical bounds across _targetRenderers (expanded by MATERIALIZE_BOUNDS_MARGIN = 0.05f, falling back to transform.position.y and _fallbackMaterializeHeight when bounds are degenerate) and updates _MaterializeEnabled, _MaterializeProgress, _MaterializeMinY, and _MaterializeHeight on Custom/EnemySurface while preserving _ShineEnabled and BarrelEnemyAttackFeedback overrides.
   - EnemyMovementController: Implements IMovementController. Coordinates flow-field locomotion, external speed multipliers (SetMovementSpeedMultiplier), grounding, gravity, and obstacle-checked knockback. While _enemy.IsMaterializing is true, FixedUpdate() zeroes _currentVelocity and returns early, MoveToPositionInTimeIgnoringSpeed() returns early, and CanBeTeleported returns false. Ground probes ignore triggers and preserve the existing 1.5-unit origin/3.5-unit range and 20-unit snapping speed. Ungrounded enemies accumulate gravity, suppress ordinary horizontal pursuit after falling one unit below the last ground sample, and die below Y = -10. Knockback continues in XZ without a world clamp while gravity owns Y. Grounded voluntary displacement is checked after separation and acceleration, scaling effectiveSpeed by _movementSpeedMultiplier. CanBeTeleported excludes materializing, stopped, knocked, airborne, falling, and frozen movement, and enforces a 3.0s unfrozen grace period (_teleportAllowedUnfrozenTime, set via RefreshTeleportGracePeriod() using Enemy.UnfrozenTime in OnEnable and ResetAfterRelocation); ResetAfterRelocation resets _movementSpeedMultiplier to 1f, clears spatial state while preserving lifecycle/attack flags, and refreshes the teleport grace deadline, while OnDisable resets _movementSpeedMultiplier to 1f and clears _teleportAllowedUnfrozenTime to 0f.
-  - EnemyCollisionsController: Implements ICollisionsController. Performs periodic SphereCastAll queries (default every 0.05s) on EntityLayers.Player using _collisionRadius (1.0f), skipping checks while _enemy.IsMaterializing is true, filtering out its own trigger colliders, and emitting OnCollisionWithPlayer.
-  - EnemyAttackController: Handles standard melee attacks. Subscribes to EnemyCollisionsController.OnCollisionWithPlayer. Ignores collisions when _enemy.IsFrozen, _enemy.IsMaterializing, or _enemyAnimator.IsPlayingAttackAnimation is true. Validates candidate colliders via CanAttackTarget (within _attackRange, within _attackArcAngle cone [default 60 deg], and unobstructed Physics.Raycast line-of-sight against TerrainLayers.All) before assigning _currentAttackedTarget and triggering PlayAttackAnimation on EnemyAnimator. When OnAttackHitFrame fires (and !_enemy.IsMaterializing), verifies _currentAttackedTarget is still within _attackRange by scanning all colliders returned by Physics.OverlapSphere and applies Config.Damage to IDamageable.
+  - EnemyCollisionsController: Polls Physics.OverlapSphereNonAlloc against EntityLayers.PlayerAndAllies (default radius 1.0 m, every 0.05 s) with trigger queries enabled. It skips materializing enemies, filters its own triggers, and reports contacts through OnCollisionWithPlayer.
+  - EnemyAttackController: Owns the current melee target. CanAttackTarget validates player or assigned-drone eligibility, reach, facing arc, and terrain visibility at attack start and the animation hit frame.
   - EnemyAnimator: Implements IAttackAnimationPlayer. Sets Animator parameters (Speed, IsOnGround, IsMovingByCrawling, Attack). Toggles layer weights between walking layer (0) and crawling layer (1) based on Config.IsMovingByCrawling. Bridges animation events into OnAttackAnimationStart, OnAttackHitFrame, and OnAttackAnimationEnd. Periodically synchronizes attack animation state (every 0.05s), automatically calling OnAttackAnimationEnd if transition state enters falling or if duration exceeds MAX_ATTACK_ANIMATION_DURATION (3.5s) in Enemy.UnfrozenTime.
-  - BarrelEnemyExplosionController: Controls suicide bomber logic for barrel enemies. Follows a state machine: Inactive, Approaching, Priming, Canceling, Detonating, Dying. Ignores contacts and hit frames while _enemy.IsMaterializing is true. On collision with player body within ActivationRange (from BarrelExplosionConfigSO), transitions to Priming, suppresses pursuit on EnemyMovementController, displays attached CircularTelegraphIndicator, triggers the attack animation, and activates BarrelEnemyAttackFeedback. Implements a watchdog in Update() (using _enemy.UnfrozenTime) that cancels priming if hit event is delayed past 3.5s. When OnAttackHitFrame fires, enters Detonating, triggers explosion VFX from IExplosionVfxPool, tests capsule overlap against player body with DISK_CONTACT_TOLERANCE (0.0001f), applies damage, hides body visuals via BarrelEnemyDeathHandler.HideBody(), calls TakeFullHpDamage(), and signals CompleteDetonationAfterDispatch().
+  - BarrelEnemyExplosionController: Owns the Inactive, Approaching, Priming, Canceling, Detonating, and Dying states. Eligible contacts for priming are the player body and the current targetable aggro drone's hurtbox. Detonation uses separate player and drone checks and deduplicates damage by IDamageable.
   - BarrelEnemyAttackFeedback: Coordinates telegraph feedback during priming on barrel enemies. Drives an infinite DOPunchRotation loop on a dedicated visual pivot (_visualPivot). Collects model renderers and builds MaterialPropertyBlock bindings for _BaseColor / _Color and _EmissionColor. Samples Animator normalized time up to _hitNormalizedTime, advancing a DOTween sequence to lerp colors towards warning tints. Fully resets rotation and restores original colors when cancelled or disabled.
   - BarrelEnemyDeathHandler: Implements INeedToCompleteBeforeDisable. Manages death and detonation presentation for barrel enemies. Subscribes to Health.OnNoHealth, hides the body, disables collider, makes Rigidbody kinematic, spawns EXP particles, and triggers death VFX and death audio. Includes an explicit watchdog timer (_presentationTimeout, default 5.0s) in LateUpdate: if visual or audio callbacks are dropped, the watchdog automatically forces completion to ensure the pooled enemy is never orphaned.
   - EnemyDeathHandler: Standard enemy death sequence handler. Implements INeedToCompleteBeforeDisable. Validates positive finite _presentationTimeout (default 5.0s) fail-fast in Awake(). On OnEnable, dynamically counts non-null _deathVfxPlayer and _enemy.AudioClipPlayer subscriptions into _effectsToFinish and subscribes to Health.OnNoHealth. On death, disables collider, sets Rigidbody isKinematic = true, hides visuals, plays death VFX and "Death" SFX, spawns EXP particles via IInWorldSpaceSpawner<ExpParticleSpawner, float>, and fires idempotent OnCompleted once all subscribed effects finish or when LateUpdate()'s _presentationTimeout (5.0s) watchdog elapses.
@@ -221,23 +221,23 @@ The system is not responsible for:
     1. FixedUpdate runs EnemyMovementController.MovementHandler().
     2. Raycasts downward (3.5m) against TerrainLayers.Walkable. If grounded, snaps Y smoothly to terrain point with speed 20. If ungrounded, applies 25m/s² downward gravity; if Y drops below -10m, triggers TakeFullHpDamage(). If falling past 1m below last ground point, horizontal movement is paused.
     3. Active knockback interpolates XZ toward its obstacle-checked target with sine easing while gravity continues to own Y. It is not clamped to the world rectangle; skills can knock enemies off supported terrain and outside world bounds.
-    4. When moving along flow field, samples desired direction from IFlowFieldMovementController, computes effectiveSpeed = Config.MovementSpeed * _movementSpeedMultiplier, accelerates toward target velocity, and updates position.
+    4. Ordinary pursuit samples IFlowFieldMovementController. AssignDroneAggro accepts a targetable drone for a living, active, non-materializing, non-crawling enemy and passes it to EnemyMovementController. Direct drone pursuit uses the drone's XZ position, accelerates with the existing speed multiplier, and rejects steps that hit TerrainLayers.Impassable in a sphere cast. Grounded in-bounds steps still use IsValidVoluntaryStep with a flow-step fallback. When the drone ceases to be targetable, the controller clears matching aggro and resumes flow-field pursuit.
     5. Rotates toward movement direction with Config.RotationSpeed when squared velocity exceeds 0.001.
   - Standard Melee Attack Flow:
-    1. EnemyCollisionsController detects player layer in periodic SphereCastAll and fires OnCollisionWithPlayer.
-    2. EnemyAttackController validates that target is within _attackRange and within _attackArcAngle cone.
-    3. Executes Physics.Raycast against TerrainLayers.All to verify unobstructed line of sight.
+    1. EnemyCollisionsController reports player and drone contacts. EnemyAttackController ignores contacts during freeze, materialization, or an attack animation.
+    2. The player remains eligible during drone pursuit. Against a drone, melee requires the current targetable AggroDroneTarget.HurtboxCollider and a non-crawling enemy.
+    3. A buffered overlap confirms reach on the candidate's layer. ClosestPoint supplies the direction for facing and the TerrainLayers.All raycast.
     4. Sets "Attack" trigger on EnemyAnimator; movement controller halts pursuit.
     5. When animation hits the impact frame, EnemyAnimator fires OnAttackHitFrame.
-    6. EnemyAttackController applies Config.Damage to player IDamageable.
+    6. EnemyAttackController revalidates the saved collider and applies Config.Damage to its IDamageable or its parent's IDamageable.
     7. On animation end, movement controller starts a 0.2s post-attack delay before resuming locomotion.
   - Barrel Suicide Bomber Attack and Explosion Flow:
     1. BarrelEnemyExplosionController receives OnCollisionWithPlayer from EnemyCollisionsController.
-    2. Verifies player body collider eligibility within ActivationRange (from BarrelExplosionConfigSO).
+    2. Confirms player-body or authorized aggro-drone contact within ActivationRange using the capsule checks for the respective layer.
     3. Transitions to Priming state, locks pursuit on EnemyMovementController, displays CircularTelegraphIndicator, plays attack animation, and starts BarrelEnemyAttackFeedback.
     4. Attack feedback begins an infinite punch rotation tween on the visual pivot and lerps material base color and emission toward warning colors over the attack animation timeline.
     5. If animation hit event is delayed past 3.5s, the watchdog in Update() forces CancelPriming(), collapsing the telegraph indicator and restoring normal pursuit.
-    6. On hit frame (OnAttackHitFrame), transitions to Detonating state, plays explosion VFX from IExplosionVfxPool, checks player capsule overlap within ExplosionRadius, inflicts Config.Damage, hides visuals via BarrelEnemyDeathHandler.HideBody(), calls TakeFullHpDamage(), and signals CompleteDetonationAfterDispatch().
+    6. OnAttackHitFrame transitions to Detonating and plays explosion VFX. The player capsule check uses ExplosionRadius with DISK_CONTACT_TOLERANCE. A buffered sphere overlap includes nearby drone triggers on EntityLayers.Drone. Each IDamageable receives damage once. If the barrel is still in the same active lifetime after dispatch, it hides its body, takes full health damage, and completes detonation.
   - Standard Enemy Death and EXP Payout Flow:
     1. When Health reaches 0, Health.OnNoHealth fires.
     2. EnemyDeathHandler disables collider, sets Rigidbody isKinematic = true, hides visuals, plays death VFX, plays "Death" SFX, and spawns EXP particles via ExpParticleSpawner.
@@ -280,6 +280,7 @@ The system is not responsible for:
   - Swarm enemies spawn on walkable, ground-supported cells inside the active player chunk (including camera-visible cells) and materialize in an inactive, untouchable state over the Swarm spawn VFX duration before activating into combat.
   - Enemy MaxHealth is re-assigned from EnemyConfigSO upon pool retrieval in Enemy.OnGet().
   - Melee damage must only be applied on EnemyAnimator.OnAttackHitFrame, never immediately on collision contact.
+  - ClearDroneAggro(expectedTarget) only clears a matching assignment when an expected target is supplied. Enemy.OnRelease and OnDisable clear aggro unconditionally. A drone clears its tracked assignments on death, shutdown, or disable.
   - Attack line-of-sight must be clear of impassable terrain (tested via Physics.Raycast against TerrainLayers.All) before attack animations are allowed to begin.
   - Barrel enemies require an authored visual pivot, model renderers, Animator, CircularTelegraphIndicator, and BarrelExplosionConfigSO with finite positive ranges where ActivationRange <= ExplosionRadius.
   - Suicide bomber detonations must check player body capsule overlap within ExplosionRadius before inflicting damage.
@@ -365,9 +366,10 @@ The system is not responsible for:
     dotnet build CarSurvivors.Runtime.csproj -p:BuildProjectReferences=false
     dotnet build CarSurvivors.Editor.Tests.csproj -p:BuildProjectReferences=false
     dotnet build CarSurvivors.PlayMode.Tests.csproj -p:BuildProjectReferences=false
-  - Automated EditMode & PlayMode tests:
+  - Existing EditMode and PlayMode coverage under the test execution policy in AGENTS.md
     - Assets/Scripts/Editor/Tests/EnemyCoreAndDeathTests.cs, EnemyMovementControllerTests.cs, EnemyCombatAndAnimatorTests.cs, BarrelEnemyTests.cs, EnemyDropsAndCollectibleNotifierTests.cs, BossEncounterServiceTests.cs, TierConfigDrivenEnemySpawningTests.cs (including AuthoredAssets_AllBasicEnemyPrefabs_TargetRenderersSupportMaterializationWithoutTier1Shine), EnemiesSpawnerStandardWaveTests.cs, EnemiesSpawnChanceRedistributionTests.cs, EnemiesOutsidePlayerChunkTeleporterTests.cs, and SwarmSystemIntegrationTests.cs.
     - Assets/Tests/PlayMode/EnemiesAndCombatPlayModeTests.cs and Assets/Tests/PlayMode/SwarmPlayModeTests.cs.
+    - Assets/Scripts/Editor/Tests/EnemyDroneAggroTests.cs covers standing and crawling eligibility, release, and matching-target cleanup.
   - Play Mode verification checklist:
     - Pools pre-warm without runtime allocations on initial wave spawns.
     - Standard wave enemies spawn off-camera outside player chunk.
@@ -377,6 +379,7 @@ The system is not responsible for:
     - Barrel enemies trigger priming telegraph indicator upon reaching player contact range.
     - Punch rotation and color/emission transitions play smoothly during barrel attack priming.
     - Barrel detonations trigger explosion VFX, damage player if within radius, and release cleanly to pool.
+    - Check melee and barrel behavior with a drone and the player both nearby, including crawling enemies, terrain blocking, and cleanup on drone death.
     - Death sequences complete VFX and SFX before enemy pool release.
     - Collectible drops scatter cleanly onto walkable grid cells.
     - Enemies outside chunk boundary teleport smoothly to hidden cells inside player chunk without re-teleporting during the 3.0s unfrozen post-spawn/post-relocation grace window (countdown pauses while frozen by FreezeTimer).
@@ -391,6 +394,7 @@ The system is not responsible for:
   - IExplosionVfxPool provides explosion visual effects for suicide units.
 - Downstream consumers:
   - Player car receives damage via IDamageable.
+  - Drone hurtboxes receive damage through IDamageable and supply chase data through IDroneAggroTarget. See .agents/context/game-systems/drone-skill-system.md.
   - Car weapons and projectile systems target enemies on EntityLayers.Enemy.
   - LevelController consumes EXP particles spawned upon enemy death.
   - Skill upgrade UI and CollectibleDropNotifier consume dropped items.
@@ -403,6 +407,7 @@ The system is not responsible for:
 ## Known Risks and Open Questions
 
 - Known limitations:
+  - ResetAfterRelocation clears the movement controller's drone reference. Enemy.AggroDroneTarget can still authorize attacks against that drone until the assignment is cleared or replaced.
   - CollectibleDropNotifier uses ObjectPool<GameObject> rather than strongly-typed component pools, requiring runtime TryGetComponent lookups upon retrieval and release.
 - Open design questions:
   - Should the shared death presentation watchdog logic in EnemyDeathHandler and BarrelEnemyDeathHandler be extracted into a common base class?

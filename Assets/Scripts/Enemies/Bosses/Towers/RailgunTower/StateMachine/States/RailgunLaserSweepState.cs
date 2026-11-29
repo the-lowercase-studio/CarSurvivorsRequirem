@@ -244,7 +244,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.RailgunTower.StateMachine.States
                 sphereCenter,
                 queryRadius,
                 _overlapBuffer,
-                EntityLayers.Player,
+                EntityLayers.PlayerAndAllies,
                 QueryTriggerInteraction.Collide
             );
 

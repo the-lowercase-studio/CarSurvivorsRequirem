@@ -169,7 +169,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.RailgunTower.StateMachine.States
                 _chaseCenter,
                 _radius,
                 _overlapBuffer,
-                EntityLayers.Player,
+                EntityLayers.PlayerAndAllies,
                 QueryTriggerInteraction.Collide
             );
 

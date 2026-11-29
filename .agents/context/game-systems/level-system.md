@@ -33,7 +33,7 @@ It is not responsible for enemy balance, choosing skill upgrades, score saving, 
   - Assets/Scripts/Editor/Tests/PlayerLevelPresenterTests.cs
   - Assets/Tests/PlayMode/LevelAndExpPlayModeTests.cs
 - Related docs:
-  - .agents/context/game-systems/game-flow-system.md
+  - .agents/context/game-systems/di-and-game-flow-system.md
   - .agents/context/game-systems/skills-system.md
   - .agents/context/game-systems/ui-system.md
   - .agents/context/game-systems/enemies-system.md

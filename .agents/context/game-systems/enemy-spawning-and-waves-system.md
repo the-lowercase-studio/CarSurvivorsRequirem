@@ -52,8 +52,8 @@ It does not own individual enemy combat AI, movement behaviors, or individual en
   - Grid geometry and visibility: Assets/Scripts/Navigation/GridSystem/GridManager.cs, Assets/Scripts/Navigation/GridSystem/CellCameraVisibilityChecker.cs
 - Related docs:
   - .agents/context/game-systems/enemies-system.md
-  - .agents/context/game-systems/spawners-system.md
-  - .agents/context/game-systems/grid-system.md
+  - .agents/context/game-systems/spawners-and-pooling-system.md
+  - .agents/context/game-systems/navigation-system.md
   - .agents/context/game-systems/golem-boss-system.md
   - .agents/context/game-systems/ui-system.md
   - .agents/context/project-coding-standards.md

@@ -107,7 +107,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Projectiles
         {
             KillTweens();
 
-            int hitCount = Physics.OverlapSphereNonAlloc(transform.position, radius, _hitBuffer, EntityLayers.Player);
+            int hitCount = Physics.OverlapSphereNonAlloc(transform.position, radius, _hitBuffer, EntityLayers.PlayerAndAllies, QueryTriggerInteraction.Collide);
             for (int i = 0; i < hitCount; i++)
             {
                 Collider hit = _hitBuffer[i];

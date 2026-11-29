@@ -59,6 +59,12 @@ When behavior depends on Unity, Reflex, DOTween, or package-specific APIs, consu
 - Preserve inspector-driven workflows and serialized data compatibility.
 - Agents are authorized to edit `.prefab`, `.unity`, `.asset`, or `.meta` files directly (including removing confirmed-unused serialized fields) only when the change is safe to review as text and after presenting the full edit scope to the user for approval (see `.agents/context/adr/ADR-004-designer-authored-data-and-prefabs.md`).
 
+## Test Authoring & Execution Authority (User-Requested Only)
+
+- **No Unsolicited Test Creation**: Do NOT create new test files, add new test cases to existing fixtures, or add test-authoring steps to specs/plans unless the user explicitly asks to write or add tests.
+- **No Unsolicited Test Execution**: Do NOT run Unity automated tests (`unity test`, `unity command test run`, or `.agents/scripts/verify-change.ps1` without `-SkipTests`) after code edits unless the user explicitly asks to run tests OR you are executing user-invoked `git-commit` (or `.githooks/pre-commit`), where Gate 3 conditional tests remain required.
+- **Existing Test Repair Exception**: When an authorized production change breaks compilation or existing contract expectations of an existing test (checked via `dotnet build CarSurvivors.Editor.Tests.csproj -p:BuildProjectReferences=false` or `dotnet build CarSurvivors.PlayMode.Tests.csproj -p:BuildProjectReferences=false`), you may update the affected existing test to preserve compilation and contract alignment—without adding new test cases or running tests unless requested.
+
 ## Coding Standards
 
 Follow `.agents/context/project-coding-standards.md` for detailed rules. The highest-impact rules are:
@@ -105,7 +111,7 @@ Use `.agents/skills/` as reusable workflows:
 - `batch-codebase-review`: partition and orchestrate project-wide architecture review and coding standards preservation via subagents or generated prompt roadmaps.
 - `batch-system-docs-update`: refresh existing system documentation through size-aware batches of one to three systems, delegated workers, and cross-batch verification.
 - `check-optimalization`: inspect performance risks and propose optimizations before implementing them.
-- `code-testing`: companion skill (chained by `unity-write-tests`) for requirement-coverage matrices and mutation-relevant unit test design.
+- `code-testing`: user-requested-only companion skill (chained by `unity-write-tests`) for requirement-coverage matrices and mutation-relevant unit test design.
 - `create-dev-console-command`: prepare dev console system context and draft a specification for a new in-game CLI command via gameplay-spec-writing.
 - `create-user-doc`: create or update human-facing, user-oriented project documentation in `.user-docs/` upon explicit user request.
 - `di-integration`: add or review Reflex bindings, injected services, and dependency boundaries.
@@ -120,22 +126,22 @@ Use `.agents/skills/` as reusable workflows:
 - `reduce-code-volume`: audit and safely reduce code volume/lines of code while keeping code readable and safe.
 - `sync-system-docs-from-implementations`: user-only (or Phase 8 of user-invoked `git-commit`) workflow to update or create game-system documentation from completed implementation plans and summaries, deleting only processed completed files while preserving templates and unimplemented plans.
 - `system-architecture-diagram`: create or refresh a human-facing, source-verified Mermaid architecture diagram with per-part responsibilities for a pointed system or scope in `.user-docs/architecture/` upon explicit user request.
-- `test-anti-patterns`: companion skill (chained by `unity-write-tests`) for auditing test suites against false confidence, tautologies, flakiness, and isolation flaws.
+- `test-anti-patterns`: user-requested-only companion skill (chained by `unity-write-tests`, or invoked directly on explicit test audit requests) for auditing test suites against false confidence, tautologies, flakiness, and isolation flaws.
 - `unity-cli`: interact with Unity CLI (invoked as `unity`, not `unity-cli`) to control running editors, manage projects, licenses, releases, or execute batch runs.
 - `unity-pre-commit-gate`: run a comprehensive pre-commit verification gate (compilation, zero warnings, DI bindings, serialization safety, standards audit).
 - `unity-refactor-suggestions`: produce behavior-preserving Unity/C# refactor recommendations.
 - `unity-root-cause`: systematically investigate and diagnose Unity runtime bugs, DI issues, and lifecycle defects in read-only mode.
-- `unity-testability`: companion skill (chained by `unity-write-tests`) for separating pure C# rules from `MonoBehaviour` state and identifying test seams.
-- `unity-testing`: companion skill (chained by `unity-write-tests`) for Unity Test Framework EditMode/PlayMode patterns, coroutines, and NUnit assertions.
-- `unity-write-tests`: primary Car Survivors test-authoring meta-skill orchestrating `unity-testability`, `code-testing`, `writing-unit-tests`, `unity-testing`, `test-anti-patterns`, and `verification-before-completion` under project NUnit, Reflex DI, and coding standards.
-- `verification-before-completion`: companion verification gate (chained by `unity-write-tests`) requiring fresh command execution evidence before claiming success.
-- `writing-unit-tests`: companion skill (chained by `unity-write-tests`) enforcing contract-first, deterministic, independent-oracle, single-behavior unit tests.
+- `unity-testability`: user-requested-only companion skill (chained by `unity-write-tests`) for separating pure C# rules from `MonoBehaviour` state and identifying test seams.
+- `unity-testing`: user-requested-only companion skill (chained by `unity-write-tests`) for Unity Test Framework EditMode/PlayMode patterns, coroutines, and NUnit assertions.
+- `unity-write-tests`: user-requested-only primary Car Survivors test-authoring meta-skill orchestrating `unity-testability`, `code-testing`, `writing-unit-tests`, `unity-testing`, `test-anti-patterns`, and `verification-before-completion` under project NUnit, Reflex DI, and coding standards.
+- `verification-before-completion`: companion verification gate requiring fresh command execution evidence for authorized checks (compilation/linter by default; test runs only when user-requested or during `git-commit`) before claiming success.
+- `writing-unit-tests`: user-requested-only companion skill (chained by `unity-write-tests`) enforcing contract-first, deterministic, independent-oracle, single-behavior unit tests.
 
 When a request matches a skill trigger, read the relevant `SKILL.md` before editing.
 
 ## Agent Descriptors
 
-All 30 repository-local skills have an optional Codex descriptor at .agents/skills/<skill-name>/agents/openai.yaml. Each descriptor supplies display_name, short_description, and a default_prompt naming its skill. Invocation policy retains the default except for user-only skills (`git-commit`, `git-pr`, `pre-commit-evidence`, and `sync-system-docs-from-implementations`, which set `allow_implicit_invocation: false`); descriptors do not grant action authority.
+All 30 repository-local skills have an optional Codex descriptor at .agents/skills/<skill-name>/agents/openai.yaml. Each descriptor supplies display_name, short_description, and a default_prompt naming its skill. Invocation policy retains the default except for user-only skills (`git-commit`, `git-pr`, `pre-commit-evidence`, `sync-system-docs-from-implementations`, `unity-write-tests`, `code-testing`, `writing-unit-tests`, `unity-testing`, `unity-testability`, and `test-anti-patterns`, which set `allow_implicit_invocation: false`); descriptors do not grant action authority.
 
 Treat these YAML files as optional UI/default-prompt metadata for compatible tools. The portable workflow source remains each skill's SKILL.md.
 
@@ -174,19 +180,26 @@ For every non-trivial task, feature, or refactor, follow this two-phase reposito
 5. Keep edits scoped; do not mix broad cleanup with gameplay, DI, or UI changes.
 6. Prefer existing project patterns over new abstractions.
 7. Protect user work in a dirty worktree. Do not revert changes you did not make.
-8. Validate with a targeted compile or test command when possible.
+8. Validate C# changes with targeted compilation (`dotnet build ... -p:BuildProjectReferences=false`) and architecture linting (`.agents/scripts/check-architecture.ps1`). Do NOT run automated tests unless explicitly requested by the user or executing `git-commit`.
 9. Create the implementation summary under `.agents/context/implementations/summaries/`.
 10. Summarize files changed, validation performed, and any remaining Unity Editor/manual checks.
 
 ## Validation
 
-For C# changes, compile the affected `.asmdef`-generated projects (`CarSurvivors.Runtime.csproj`, `CarSurvivors.Editor.csproj`, `CarSurvivors.Editor.Tests.csproj`, `CarSurvivors.PlayMode.Tests.csproj`):
+For standard C# changes (outside `git-commit` and explicit user test requests), compile the affected `.asmdef`-generated projects (`CarSurvivors.Runtime.csproj`, `CarSurvivors.Editor.csproj`, `CarSurvivors.Editor.Tests.csproj`, `CarSurvivors.PlayMode.Tests.csproj`) and run the architecture linter—do **not** execute Unity Test Runner automatically:
 
 ```powershell
 dotnet build CarSurvivors.Runtime.csproj -p:BuildProjectReferences=false
+powershell -ExecutionPolicy Bypass -File .agents/scripts/check-architecture.ps1 -ChangedOnly -StrictWarnings
 ```
 
-For full automated pre-commit harness validation (compilation, diff-aware architecture checks, conditional tests, `.meta`/`.gitignore` hygiene, live Unity Editor checks, and `CSR-<number>` branch/prefix validation):
+When running `.agents/scripts/verify-change.ps1` outside `git-commit` without a user request to run tests, always pass `-SkipTests`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .agents/scripts/verify-change.ps1 -SkipTests
+```
+
+Full pre-commit harness validation without `-SkipTests` (compilation, diff-aware architecture checks, conditional tests, `.meta`/`.gitignore` hygiene, live Unity Editor checks, and `CSR-<number>` branch/prefix validation) is reserved for `git-commit`, `.githooks/pre-commit`, or explicit user test requests:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .agents/scripts/verify-change.ps1

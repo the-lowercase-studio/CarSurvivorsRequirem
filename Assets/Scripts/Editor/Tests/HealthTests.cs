@@ -325,6 +325,57 @@ namespace Assets.Scripts.Editor.Tests
             Assert.AreEqual(0, changedCount);
         }
 
+        [Test]
+        public void UpdateMaxHealth_IncreaseWhileAlive_AddsDeltaAndRaisesHealthChanged()
+        {
+            // Arrange
+            Health health = CreateHealth(45f, enable: true);
+            health.DecreaseHealth(15f);
+            int changedCount = 0;
+            health.OnHealthChanged += delegate { changedCount++; };
+
+            // Act
+            health.UpdateMaxHealth(85f, adjustCurrentByDelta: true);
+
+            // Assert
+            Assert.AreEqual(85f, health.MaxHealth, TOLERANCE);
+            Assert.AreEqual(70f, health.CurrentHealth, TOLERANCE);
+            Assert.AreEqual(1, changedCount);
+        }
+
+        [Test]
+        public void UpdateMaxHealth_DecreaseBelowCurrent_ClampsCurrentHealth()
+        {
+            // Arrange
+            Health health = CreateHealth(100f, enable: true);
+
+            // Act
+            health.UpdateMaxHealth(60f, adjustCurrentByDelta: false);
+
+            // Assert
+            Assert.AreEqual(60f, health.MaxHealth, TOLERANCE);
+            Assert.AreEqual(60f, health.CurrentHealth, TOLERANCE);
+        }
+
+        [TestCase(0f, TestName = "UpdateMaxHealth_ZeroInput_IsIgnored")]
+        [TestCase(-25f, TestName = "UpdateMaxHealth_NegativeInput_IsIgnored")]
+        [TestCase(float.NaN, TestName = "UpdateMaxHealth_NaNInput_IsIgnored")]
+        public void UpdateMaxHealth_InvalidInput_IsIgnored(float invalidMaxHealth)
+        {
+            // Arrange
+            Health health = CreateHealth(DEFAULT_MAX_HEALTH, enable: true);
+            int changedCount = 0;
+            health.OnHealthChanged += delegate { changedCount++; };
+
+            // Act
+            health.UpdateMaxHealth(invalidMaxHealth);
+
+            // Assert
+            Assert.AreEqual(DEFAULT_MAX_HEALTH, health.MaxHealth, TOLERANCE);
+            Assert.AreEqual(DEFAULT_MAX_HEALTH, health.CurrentHealth, TOLERANCE);
+            Assert.AreEqual(0, changedCount);
+        }
+
         private Health CreateHealth(float maxHealth, bool enable)
         {
             GameObject go = new GameObject("TestHealth");

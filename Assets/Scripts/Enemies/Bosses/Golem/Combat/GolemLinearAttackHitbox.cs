@@ -181,7 +181,7 @@ namespace Assets.Scripts.Enemies.Bosses.Golem.Combat
             Vector3 center = transform.TransformPoint(_boxCollider.center);
             Vector3 halfExtents = new Vector3(_width * 0.5f, _height * 0.5f, _depth * 0.5f);
 
-            int hitCount = Physics.OverlapBoxNonAlloc(center, halfExtents, _overlapBuffer, transform.rotation, EntityLayers.Player, QueryTriggerInteraction.Collide);
+            int hitCount = Physics.OverlapBoxNonAlloc(center, halfExtents, _overlapBuffer, transform.rotation, EntityLayers.PlayerAndAllies, QueryTriggerInteraction.Collide);
             for (int i = 0; i < hitCount; i++)
             {
                 Collider hit = _overlapBuffer[i];
@@ -201,7 +201,7 @@ namespace Assets.Scripts.Enemies.Bosses.Golem.Combat
                 return;
             }
 
-            if (((1 << other.gameObject.layer) & EntityLayers.Player) == 0)
+            if (((1 << other.gameObject.layer) & EntityLayers.PlayerAndAllies) == 0)
             {
                 return;
             }

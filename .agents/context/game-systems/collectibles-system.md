@@ -57,9 +57,9 @@ It is not responsible for:
 - Related docs:
   - .agents/context/game-systems/power-ups-system.md
   - .agents/context/game-systems/skills-system.md
-  - .agents/context/game-systems/grid-system.md
+  - .agents/context/game-systems/navigation-system.md
   - .agents/context/game-systems/enemies-system.md
-  - .agents/context/game-systems/pooling-and-object-lifecycle-system.md
+  - .agents/context/game-systems/spawners-and-pooling-system.md
   - .agents/context/project-coding-standards.md
   - .agents/context/technology-documentation.md
 - Related agents or instructions:
@@ -124,7 +124,7 @@ It is not responsible for:
   - Collectibles require a Collider configured as a trigger and an attached IPoolable / ICollectible implementation.
 - Testing implications:
   - Compile C# changes with dotnet build CarSurvivors.Runtime.csproj -p:BuildProjectReferences=false, dotnet build CarSurvivors.Editor.Tests.csproj -p:BuildProjectReferences=false, and dotnet build CarSurvivors.PlayMode.Tests.csproj -p:BuildProjectReferences=false.
-  - Run EditMode tests in Assets/Scripts/Editor/Tests/CollectiblePickupsTests.cs, CollectibleDropNotifierTests.cs, EnemyDropHandlerTests.cs, CollectiblesAssetsIntegrityTests.cs, and EnemyDropsAndCollectibleNotifierTests.cs, plus PlayMode tests in Assets/Tests/PlayMode/CollectiblesPlayModeTests.cs.
+  - Existing EditMode and PlayMode tests (run only on explicit user request or git-commit): Assets/Scripts/Editor/Tests/CollectiblePickupsTests.cs, CollectibleDropNotifierTests.cs, EnemyDropHandlerTests.cs, CollectiblesAssetsIntegrityTests.cs, EnemyDropsAndCollectibleNotifierTests.cs, and Assets/Tests/PlayMode/CollectiblesPlayModeTests.cs.
   - Verify in Unity play mode (or via Dev Console command powerup <nuke|freeze|shield|armor|firetails|crate>) that drops spread within configured bounds, avoid impassable terrain/walls, properly return to pool on collection, and trigger their respective skill upgrade or power-up services.
 
 ## Integration Notes

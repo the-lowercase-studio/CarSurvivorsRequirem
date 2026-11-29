@@ -1059,6 +1059,7 @@ Transform:
   - {fileID: 5450912998383506267}
   - {fileID: 4451731468149088330}
   - {fileID: 6155178763939175044}
+  - {fileID: 415765565199747961}
   m_Father: {fileID: 6743467847652727225}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &7146412437918463802
@@ -11360,6 +11361,53 @@ MonoBehaviour:
   - {fileID: 3621334972929137921}
   - {fileID: 5193830685282206113}
   - {fileID: 3979269780044514279}
+--- !u!1 &5816778018118442717
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 415765565199747961}
+  - component: {fileID: 4429114665157670871}
+  m_Layer: 0
+  m_Name: DroneSkill
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &415765565199747961
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5816778018118442717}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3247043444263234489}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4429114665157670871
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5816778018118442717}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 062483f4516d1aa4d8e34aea07169b2e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: CarSurvivors.Runtime::Assets.Scripts.Skills.PlayerSkills.Drone.DroneSkill
+  <SkillInfo>k__BackingField: {fileID: 11400000, guid: b5cdf95c92baeb340a7575f517b23fc1, type: 2}
+  _skillConfig: {fileID: 11400000, guid: 533379e5ea3d4d94baad8c0c376ba956, type: 2}
+  _dronePrefab: {fileID: 3250388645163417163, guid: c8f33d01f68e0c94aa08f5a6dcea0448, type: 3}
 --- !u!1 &6215313516695621011
 GameObject:
   m_ObjectHideFlags: 0
@@ -11458,6 +11506,11 @@ MonoBehaviour:
   _turnSpeed: 165
   _maxSteerAngle: 45
   _steerResponseSpeed: 10
+  _gamepadStickDeadzone: 0.05
+  _gamepadReverseDeadzone: 0.1
+  _gamepadFullSteerAngle: 45
+  _gamepadSteerDeadbandAngle: 2
+  _gamepadThrottleExponent: 1
   _normalGrip: 0.95
   _driftGrip: 0.35
   _driftDeceleration: 5

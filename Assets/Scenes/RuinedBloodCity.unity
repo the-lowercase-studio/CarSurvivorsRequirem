@@ -2464,6 +2464,7 @@ Transform:
   m_Children:
   - {fileID: 854839658}
   - {fileID: 1878498714}
+  - {fileID: 1565512017}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &375309167
@@ -3274,12 +3275,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 447322138}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 1764545858}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &449990455
 GameObject:
@@ -3337,6 +3338,7 @@ MonoBehaviour:
       TresholdToStartAddingSpawnChanceToOtherInfos: 0
       SpawnChanceWillNotChange: 0
       HasEverReachedThreshold: 0
+    _configOverride: {fileID: 0}
   - EnemyPrefab: {fileID: 6539511401407038030, guid: ad4b105b525d63e48b2389383719ba24, type: 3}
     MaxAmount: 140
     SpawnChanceInfo:
@@ -3344,6 +3346,7 @@ MonoBehaviour:
       TresholdToStartAddingSpawnChanceToOtherInfos: 30
       SpawnChanceWillNotChange: 0
       HasEverReachedThreshold: 0
+    _configOverride: {fileID: 0}
   - EnemyPrefab: {fileID: 2460934273244476936, guid: 1f7f36cb9467b6b4b84a4ad278f05987, type: 3}
     MaxAmount: 30
     SpawnChanceInfo:
@@ -3351,6 +3354,7 @@ MonoBehaviour:
       TresholdToStartAddingSpawnChanceToOtherInfos: 36
       SpawnChanceWillNotChange: 0
       HasEverReachedThreshold: 0
+    _configOverride: {fileID: 0}
   - EnemyPrefab: {fileID: 8544650596686725407, guid: d5bb0f9692c21d340823d0058bfb4042, type: 3}
     MaxAmount: 100
     SpawnChanceInfo:
@@ -3358,6 +3362,7 @@ MonoBehaviour:
       TresholdToStartAddingSpawnChanceToOtherInfos: 30
       SpawnChanceWillNotChange: 0
       HasEverReachedThreshold: 0
+    _configOverride: {fileID: 0}
   - EnemyPrefab: {fileID: 7936440336419562411, guid: 846aec665bedb4c41930147cc80be84e, type: 3}
     MaxAmount: 80
     SpawnChanceInfo:
@@ -3365,6 +3370,7 @@ MonoBehaviour:
       TresholdToStartAddingSpawnChanceToOtherInfos: 26
       SpawnChanceWillNotChange: 0
       HasEverReachedThreshold: 0
+    _configOverride: {fileID: 0}
   - EnemyPrefab: {fileID: 8544650596686725407, guid: 1c9bc84443d90504a814661fde7ad2df, type: 3}
     MaxAmount: 80
     SpawnChanceInfo:
@@ -3372,6 +3378,7 @@ MonoBehaviour:
       TresholdToStartAddingSpawnChanceToOtherInfos: 20
       SpawnChanceWillNotChange: 0
       HasEverReachedThreshold: 0
+    _configOverride: {fileID: 0}
   - EnemyPrefab: {fileID: 8544650596686725407, guid: ae3b807fbe809ea4c8c6fe09bd085225, type: 3}
     MaxAmount: 70
     SpawnChanceInfo:
@@ -3379,6 +3386,7 @@ MonoBehaviour:
       TresholdToStartAddingSpawnChanceToOtherInfos: 0
       SpawnChanceWillNotChange: 0
       HasEverReachedThreshold: 0
+    _configOverride: {fileID: 0}
   _swarmSpawnVfxPrefab: {fileID: 8344966909035156067, guid: 6e276f066ac3ecb49bde40f2f75c0e62, type: 3}
   _outerSpawnBufferCells: 6
   _maxEnemiesPerCell: 2
@@ -3741,6 +3749,7 @@ Transform:
   - {fileID: 1850201414}
   - {fileID: 1594020702}
   - {fileID: 415077540}
+  - {fileID: 1364983299}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &553605560
@@ -8059,12 +8068,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1364983297}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 550934127}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1405062441
 GameObject:
@@ -8597,7 +8606,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 0}
+    m_TransformParent: {fileID: 374745548}
     m_Modifications:
     - target: {fileID: 314406504177385900, guid: 93743b7fe86ab7e438184a63de1463be, type: 3}
       propertyPath: m_Name
@@ -8605,7 +8614,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2390174970113841007, guid: 93743b7fe86ab7e438184a63de1463be, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 95
+      value: 60.74247
       objectReference: {fileID: 0}
     - target: {fileID: 2390174970113841007, guid: 93743b7fe86ab7e438184a63de1463be, type: 3}
       propertyPath: m_LocalPosition.y
@@ -8613,7 +8622,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2390174970113841007, guid: 93743b7fe86ab7e438184a63de1463be, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 95
+      value: -77.47862
       objectReference: {fileID: 0}
     - target: {fileID: 2390174970113841007, guid: 93743b7fe86ab7e438184a63de1463be, type: 3}
       propertyPath: m_LocalRotation.w
@@ -8621,7 +8630,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2390174970113841007, guid: 93743b7fe86ab7e438184a63de1463be, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 2390174970113841007, guid: 93743b7fe86ab7e438184a63de1463be, type: 3}
       propertyPath: m_LocalRotation.y
@@ -8629,7 +8638,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2390174970113841007, guid: 93743b7fe86ab7e438184a63de1463be, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 2390174970113841007, guid: 93743b7fe86ab7e438184a63de1463be, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -8643,11 +8652,28 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4609735837890427890, guid: 93743b7fe86ab7e438184a63de1463be, type: 3}
+      propertyPath: m_AdditionalShaderChannelsFlag
+      value: 25
+      objectReference: {fileID: 0}
+    - target: {fileID: 5626539143666007632, guid: 93743b7fe86ab7e438184a63de1463be, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4284081919
+      objectReference: {fileID: 0}
+    - target: {fileID: 5626539143666007632, guid: 93743b7fe86ab7e438184a63de1463be, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 93743b7fe86ab7e438184a63de1463be, type: 3}
+--- !u!4 &1565512017 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2390174970113841007, guid: 93743b7fe86ab7e438184a63de1463be, type: 3}
+  m_PrefabInstance: {fileID: 1565512016}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1580155874
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -9539,6 +9565,7 @@ Transform:
   - {fileID: 39965858}
   - {fileID: 825131016}
   - {fileID: 334836962}
+  - {fileID: 447322140}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1808999224
@@ -11853,14 +11880,6 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 3365870966826822487, guid: 6627961e982cbae42a8d7f76c1ea3449, type: 3}
-      propertyPath: _statUpgradeBackgroundColor.g
-      value: 0.1254902
-      objectReference: {fileID: 0}
-    - target: {fileID: 3365870966826822487, guid: 6627961e982cbae42a8d7f76c1ea3449, type: 3}
-      propertyPath: _statUpgradeBackgroundColor.r
-      value: 0.62352943
-      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -12069,6 +12088,3 @@ SceneRoots:
   - {fileID: 1224944187}
   - {fileID: 374745548}
   - {fileID: 1764545858}
-  - {fileID: 447322140}
-  - {fileID: 1565512016}
-  - {fileID: 1364983299}

@@ -3,6 +3,7 @@ using Assets.Scripts.Navigation.Constants;
 using Assets.Scripts.Navigation.FlowFieldSystem;
 using Assets.Scripts.Navigation.GridSystem;
 using Assets.Scripts.LayerMasks;
+using Assets.Scripts.Skills.PlayerSkills.Drone;
 using Reflex.Attributes;
 using UnityEngine;
 
@@ -38,6 +39,7 @@ namespace Assets.Scripts.Enemies.Base
         private float _currentMovementDelayAfterAttack;
         private float _movementSpeedMultiplier = 1f;
         private float _teleportAllowedUnfrozenTime;
+        private IDroneAggroTarget _droneAggroTarget;
 
         public bool CanBeTeleported
         {
@@ -83,6 +85,7 @@ namespace Assets.Scripts.Enemies.Base
             _isPursuitSuppressed = false;
             _isMovementStopped = false;
             _teleportAllowedUnfrozenTime = 0f;
+            _droneAggroTarget = null;
         }
 
         private void FixedUpdate()
@@ -171,8 +174,19 @@ namespace Assets.Scripts.Enemies.Base
             _movementSpeedMultiplier = Mathf.Max(0f, multiplier);
         }
 
+        public void SetDroneTarget(IDroneAggroTarget target)
+        {
+            _droneAggroTarget = target;
+        }
+
+        public void ClearDroneTarget()
+        {
+            _droneAggroTarget = null;
+        }
+
         public void ResetAfterRelocation()
         {
+            _droneAggroTarget = null;
             _verticalVelocity = 0f;
             _currentVelocity = Vector3.zero;
             _movementSpeedMultiplier = 1f;
@@ -308,7 +322,29 @@ namespace Assets.Scripts.Enemies.Base
                 }
                 else
                 {
-                    Vector3 desiredDirection = _flowFieldMovementController.CalculateDesiredMovementDirection();
+                    Vector3 desiredDirection;
+                    bool isChasingDrone = false;
+
+                    if (_droneAggroTarget != null)
+                    {
+                        if (_droneAggroTarget.IsTargetable)
+                        {
+                            Vector3 toDrone = _droneAggroTarget.WorldPosition - transform.position;
+                            toDrone.y = 0f;
+                            desiredDirection = toDrone.sqrMagnitude > 0.0001f ? toDrone.normalized : Vector3.zero;
+                            isChasingDrone = true;
+                        }
+                        else
+                        {
+                            _enemy.ClearDroneAggro(_droneAggroTarget);
+                            desiredDirection = _flowFieldMovementController.CalculateDesiredMovementDirection();
+                        }
+                    }
+                    else
+                    {
+                        desiredDirection = _flowFieldMovementController.CalculateDesiredMovementDirection();
+                    }
+
                     float effectiveSpeed = _enemy.Config.MovementSpeed * _movementSpeedMultiplier;
                     Vector3 targetVelocity = desiredDirection * effectiveSpeed;
 
@@ -318,6 +354,25 @@ namespace Assets.Scripts.Enemies.Base
 
                     _currentVelocity = Vector3.MoveTowards(_currentVelocity, targetVelocity, effectiveAcceleration * Time.fixedDeltaTime);
                     Vector3 proposed = transform.position + _currentVelocity * Time.fixedDeltaTime;
+
+                    if (isChasingDrone && _currentVelocity.sqrMagnitude > 0.0001f)
+                    {
+                        Vector3 stepDelta = proposed - transform.position;
+                        float stepDist = stepDelta.magnitude;
+                        if (stepDist > 0.0001f && Physics.SphereCast(
+                            transform.position + _obstacleCheckOffset,
+                            EnemyMovementConstants.OBSTACLE_CHECK_RADIUS,
+                            stepDelta / stepDist,
+                            out _,
+                            stepDist + EnemyMovementConstants.OBSTACLE_SAFETY_BUFFER,
+                            TerrainLayers.Impassable,
+                            QueryTriggerInteraction.Ignore))
+                        {
+                            proposed = transform.position;
+                            _currentVelocity = Vector3.zero;
+                        }
+                    }
+
                     if (isGrounded && GroundSupportQuery.IsWithinWorldBounds(_gridManager.WorldGrid, transform.position)
                         && GroundSupportQuery.IsWithinWorldBounds(_gridManager.WorldGrid, proposed)
                         && !_flowFieldMovementController.IsValidVoluntaryStep(transform.position, proposed))
