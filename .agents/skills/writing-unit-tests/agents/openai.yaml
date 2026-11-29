@@ -1,4 +1,6 @@
 interface:
   display_name: "Writing Unit Tests"
-  short_description: "Enforce contract-first, deterministic, single-behavior unit tests"
+  short_description: "Write deterministic tests with independent expected values"
   default_prompt: "Use $writing-unit-tests to craft deterministic, contract-focused unit tests with independent expected values."
+policy:
+  allow_implicit_invocation: false

@@ -21,12 +21,14 @@ Date: YYYY-MM-DD
 
 ## Verification Performed
 
-### Automated Tests & Compilation
+### Compilation & Automated Checks
 - Clean build verified:
 ```powershell
-dotnet build Assembly-CSharp.csproj -p:BuildProjectReferences=false
+dotnet build CarSurvivors.Runtime.csproj -p:BuildProjectReferences=false
 ```
 - Status: Build succeeded with 0 errors and 0 warnings.
+- Architecture lint: `.agents/scripts/check-architecture.ps1 -ChangedOnly -StrictWarnings` passed.
+- Automated Tests: Not run (not requested) [or list exact results if explicitly requested by user].
 
 ### Manual Verification
 - [List of manual test steps executed in Unity Editor play mode or inspector.]

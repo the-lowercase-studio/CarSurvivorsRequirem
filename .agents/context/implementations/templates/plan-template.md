@@ -41,9 +41,12 @@ Date: YYYY-MM-DD
 ### Automated Checks
 - Project compilation check:
 ```powershell
-dotnet build Assembly-CSharp.csproj -p:BuildProjectReferences=false
+dotnet build CarSurvivors.Runtime.csproj -p:BuildProjectReferences=false
 ```
-- [Any additional automated tests or architecture linting scripts]
+- Architecture & coding standards lint (do not add or run unit/PlayMode tests unless explicitly requested by the user):
+```powershell
+powershell -ExecutionPolicy Bypass -File .agents/scripts/check-architecture.ps1 -ChangedOnly -StrictWarnings
+```
 
 ### Manual Verification
 1. [Step 1 for play mode or editor verification]

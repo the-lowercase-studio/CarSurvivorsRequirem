@@ -1,6 +1,7 @@
 ---
 name: unity-testing
-description: "Use when: referencing Unity Test Framework and NUnit patterns for EditMode and PlayMode tests, attributes ([Test], [UnityTest], [SetUp], [TearDown]), LogAssert, coroutine yields, and MonoBehaviour lifecycle cleanup (companion skill chained by unity-write-tests in Step 3; use unity-write-tests as the primary entry point in Car Survivors)."
+description: "Use when: the user explicitly requests test work and you need Unity Test Framework and NUnit patterns for EditMode and PlayMode tests, attributes ([Test], [UnityTest], [SetUp], [TearDown]), LogAssert, coroutine yields, and MonoBehaviour lifecycle cleanup (user-requested-only companion skill chained by unity-write-tests in Step 3)."
+disable-model-invocation: true
 ---
 
 # Unity Test Framework

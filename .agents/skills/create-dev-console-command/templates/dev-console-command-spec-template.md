@@ -118,13 +118,10 @@ Constants to declare in Assets/Scripts/UI/DevConsole/Constants/DevConsoleConstan
 
 ### Phase 2: Domain Logic & Parameter Parsing
 - [ ] Step 2.1: Implement handler method with argument validation, parsing, error logging, and domain execution.
-  - Verification: dotnet build Assembly-CSharp.csproj -p:BuildProjectReferences=false
-- [ ] Step 2.2: Add unit tests or integration checks for parsing logic and boundary validation.
-  - Files: Assets/Scripts/Editor/Tests/DevConsoleServiceTests.cs (or dedicated test file)
-  - Verification: dotnet build Assembly-CSharp.csproj -p:BuildProjectReferences=false
+  - Verification: dotnet build CarSurvivors.Runtime.csproj -p:BuildProjectReferences=false
 
 ### Phase 3: Verification & Polish
-- [ ] Step 3.1: Run pre-commit verification gate (compilation, zero warnings, standards audit).
+- [ ] Step 3.1: Run compilation and standards audit (.agents/scripts/check-architecture.ps1 -ChangedOnly -StrictWarnings; do not write or run automated tests unless explicitly requested by the user).
 - [ ] Step 3.2: Perform Unity Editor playmode verification:
   - Open console (`~`).
   - Verify command appears in `help`.

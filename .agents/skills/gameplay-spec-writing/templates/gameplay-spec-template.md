@@ -76,13 +76,13 @@ Reuse resolved choices. State None when no consequential unknown remains; routin
 ### Phase 2: Gameplay Integration & Feedback
 - [ ] **Step 2.1:** Hook into consumer components (Player Car, Enemy, Skill runner).
   - Files: Assets/Scripts/...
-  - Verification: Event ordering and mechanics test.
+  - Verification: Compilation, event ordering review, and manual mechanics check.
 - [ ] **Step 2.2:** Add visual feedback, DOTween animations, and audio events.
   - Files: Assets/Scripts/...
   - Verification: Lifecycle & cleanup check.
 
 ### Phase 3: Polish & Validation
-- [ ] **Step 3.1:** Run `unity-pre-commit-gate` (compilation, zero warnings, standards audit).
+- [ ] **Step 3.1:** Run `dotnet build` and `.agents/scripts/check-architecture.ps1 -ChangedOnly -StrictWarnings` (or `unity-pre-commit-gate` without running tests unless requested).
 - [ ] **Step 3.2:** Perform Unity Editor playmode verification.
 
 ---

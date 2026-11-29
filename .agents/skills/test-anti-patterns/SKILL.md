@@ -1,7 +1,8 @@
 ---
 name: test-anti-patterns
-description: "Use when: auditing existing or newly written test files for false-confidence anti-patterns — missing or tautological assertions, coverage-touching facades, swallowed exceptions, weak transformation oracles, flakiness, or shared mutable state (companion skill chained by unity-write-tests in Step 4, or invoked directly for read-only test quality audits)."
+description: "Use when: the user explicitly requests auditing existing or newly written test files for false-confidence anti-patterns — missing or tautological assertions, coverage-touching facades, swallowed exceptions, weak transformation oracles, flakiness, or shared mutable state (user-requested-only companion skill chained by unity-write-tests in Step 4, or invoked directly on explicit test audit requests)."
 license: MIT
+disable-model-invocation: true
 ---
 
 # Test Anti-Pattern Detection

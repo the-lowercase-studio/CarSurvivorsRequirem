@@ -1,7 +1,8 @@
 ---
 name: unity-testability
-description: "Use when: assessing or improving Unity C# code testability, extracting pure C# rules from MonoBehaviour classes, identifying Reflex DI test seams, or planning EditMode vs PlayMode test boundaries (companion skill chained by unity-write-tests in Step 1)."
+description: "Use when: the user explicitly requests assessing or improving Unity C# code testability, extracting pure C# rules from MonoBehaviour classes, identifying Reflex DI test seams, or planning EditMode vs PlayMode test boundaries (user-requested-only companion skill chained by unity-write-tests in Step 1)."
 source: besty0728/unity-skills
+disable-model-invocation: true
 ---
 
 # Unity Testability Advisor

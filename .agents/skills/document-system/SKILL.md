@@ -28,6 +28,7 @@ Use this skill to create clear, implementation-grounded documentation for a poin
    - Add references to related systems and ownership boundaries.
    - Include known risks, assumptions, and open questions.
    - Verify concrete claims in source and distinguish current implementation from planned behavior. Record editor-dependent wiring and gameplay checks as unverified unless performed.
+   - Document Testing implications (compile commands, existing test file paths for user-requested runs or git-commit, and manual Editor checks) as descriptive references, never as instructions to create or run tests automatically after edits.
 
 ## Output
 

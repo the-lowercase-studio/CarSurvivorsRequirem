@@ -11,6 +11,7 @@
       6. CSR-<number> branch and commit prefix validation
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .agents/scripts/verify-change.ps1
+    powershell -ExecutionPolicy Bypass -File .agents/scripts/verify-change.ps1 -SkipTests
     powershell -ExecutionPolicy Bypass -File .agents/scripts/verify-change.ps1 -StagedOnly
     powershell -ExecutionPolicy Bypass -File .agents/scripts/verify-change.ps1 -Files Assets/Scripts/Input/Foo.cs -CommitMessage "CSR-51 - add input helper"
 #>
@@ -21,6 +22,7 @@ param(
     [string]$CommitMessage = "",
     [switch]$SkipUnityEditor,
     [switch]$SkipBuild,
+    [switch]$SkipTests,
     [switch]$AllowMainBranch,
     [switch]$StrictWarnings,
     [switch]$AllowDesignDocs
@@ -318,7 +320,9 @@ if ($connectedProject) {
 $ranUnityTests = $false
 $unityTestsPassed = $false
 
-if ($testFiles.Count -eq 0) {
+if ($SkipTests) {
+    Add-GateResult -List $results -Gate "3. Tests" -Status "N/A" -Detail "Skipped via -SkipTests (tests run only on explicit user request or commit)."
+} elseif ($testFiles.Count -eq 0) {
     Add-GateResult -List $results -Gate "3. Tests" -Status "N/A" -Detail "No test assemblies or *Test*.cs files exist in Assets/."
 } elseif (-not $connectedProject) {
     $hasFailure = $true

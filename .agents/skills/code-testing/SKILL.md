@@ -1,13 +1,13 @@
 ---
 name: code-testing
-description: "Use when: building a requirement-coverage matrix, enumerating equivalence partitions, boundary conditions, invalid inputs, and mutation-relevant unit test cases (companion skill chained by unity-write-tests in Step 2; use unity-write-tests as the primary entry point for writing or repairing Car Survivors Unity tests)."
+description: "Use when: the user explicitly requests building a requirement-coverage matrix, enumerating equivalence partitions, boundary conditions, invalid inputs, and mutation-relevant unit test cases (user-requested-only companion skill chained by unity-write-tests in Step 2; never invoke implicitly after code edits)."
 license: MIT
+disable-model-invocation: true
 ---
 
 # Code Testing Skill
 
-The reliable implicit entry point for generating, repairing, and strengthening
-tests. It handles focused work directly and invokes the public `test-engineer`
+Companion test-design specification chained by `unity-write-tests` only when the user explicitly requests writing or updating tests. Do NOT treat this skill as an implicit trigger to generate or run tests after normal code changes. It handles focused work directly and invokes the public `test-engineer`
 agent for broad or multi-stage requests.
 
 ## Non-negotiable execution contract
