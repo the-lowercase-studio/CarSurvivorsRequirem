@@ -16,9 +16,11 @@ DroneSkill deploys up to three autonomous combat drones. It owns deployment, res
   - Assets/ScriptableObjects/Skills/PlayerSkills/DroneSkill/DroneSkillUpgradeableConfig.asset
   - Assets/ScriptableObjects/Skills/PlayerSkills/DroneSkill/DroneSkillInfo.asset
   - Assets/Prefabs/Skills/Drone/Drone.prefab
+  - Assets/Audio/MainMixer.mixer
   - Assets/Prefabs/Player/Player.prefab
   - Assets/Prefabs/Skills/SkillsVisualRenderer.prefab
   - ProjectSettings/TagManager.asset
+- In the inspected drone prefab, the AudioSource outputs to MainMixer's master group and all Shoot and Death clip variants have pitch 1. Runtime audibility still needs a mixer and drone playback check.
 - System boundaries
   - .agents/context/game-systems/skills-system.md
   - .agents/context/game-systems/enemies-system.md
@@ -37,7 +39,7 @@ DroneSkill deploys up to three autonomous combat drones. It owns deployment, res
 5. DroneTargetInfo uses transformed local centers for box, capsule, and sphere colliders, with bounds as a fallback for other collider shapes. A boss exposing IBossAttackPointsProvider can contribute separate collider targets. Railgun Tower supplies its active, enabled leg colliders. The default is one target per boss. Each boss point shares the boss's health and damage receiver. The coordinator rebalances drones if a visible in-range boss point has at least two fewer assignments, and groups drones on the same enemy or boss collider. It uses a leader's orbit angle for even spacing and chooses the smaller combined angular travel when placing two followers.
 6. CombatDrone transitions among IdleAtAnchor, ReturningToAnchor, ApproachingTarget, OrbitingAndFiring, and Respawning. An unassigned drone hovers at its current XZ while inside PlayerDetectionRadius, and once it starts returning, it follows its clear anchor until arrival. Catch-up speed switches based on distance to the anchor exceeding AnchorOuterRadius. In combat, the drone steers toward its perimeter slot in polar coordinates. Effective attack and orbit radii add the target's estimated horizontal radius to configured clearances. Large angular gaps can use approach speed even when in firing range. Yaw uses ROTATION_SMOOTH_TIME (0.15 s) with RotationSpeed as its cap.
 7. On a clear shot, CombatDrone reads Damage and ShotDelay live, applies damage immediately, and passes the aim point to IPositionalDamageable when supported. Tracer visuals travel at the authored speed, emit from 0.2 m onward, and live for at most 0.5 s. Optional muzzle flash, six impact sparks, and Shoot audio accompany the shot. A hit can assign a surviving non-crawling enemy to this drone through IDroneAggroTarget, which exposes targetability, world position, hurtbox, and damage receiver.
-8. NumberOfDrones upgrades deploy additional drones. MaxHealth and HealthRegeneration upgrades update deployed drones through Health.UpdateMaxHealth and RegenativeHealth.ConfigureRegeneration. OnNoHealth clears tracked aggro, plays pooled explosion VFX and Death audio, disables the model, hurtbox, and health bar, then raises OnDroneDestroyed. After RespawnCooldown, the instance resets to full at its anchor with current stats. Player death shuts down drones and clears targeting, aggro, and particles. Skill destruction unsubscribes events and destroys drone instances and the staging parent.
+8. NumberOfDrones upgrades deploy additional drones. MaxHealth and HealthRegeneration upgrades update deployed drones through Health.UpdateMaxHealth with delta adjustment and RegenativeHealth.ConfigureRegeneration. A living drone gains the increase in max HP without losing its existing damage deficit. OnNoHealth clears tracked aggro, plays pooled explosion VFX and Death audio, disables the model, hurtbox, and health bar, then raises OnDroneDestroyed. After RespawnCooldown, the instance resets to full at its anchor with current stats. Player death shuts down drones and clears targeting, aggro, and particles. Skill destruction unsubscribes events and destroys drone instances and the staging parent.
 
 ## Rules and Invariants
 
@@ -69,7 +71,7 @@ DroneSkill deploys up to three autonomous combat drones. It owns deployment, res
 ## Integration Notes
 
 - Assets/Scripts/ReflexDI/DefaultGameplaySceneInstaller.cs supplies IPlayerManager, IActiveEnemiesProvider, IBossEncounterService, IExplosionVfxPool, and Camera. DroneSkill uses those scene bindings and the Reflex container. CombatDrone is owned by the skill.
-- Assets/Scripts/LayerMasks/EntityLayers.cs exposes Drone and PlayerAndAllies. Melee authorization checks the current aggro drone and boss area hits can include drone hurtboxes. Boss primary targeting, pickups, and portal entry use the player car.
+- Assets/Scripts/LayerMasks/EntityLayers.cs exposes Drone and PlayerAndAllies. Melee authorization checks the current aggro drone and boss area hits can include drone hurtboxes. Boss primary targeting, pickups, and portal entry use the player car. Golem stomp includes Drone hurtboxes in its impact query and resolves each damage owner once.
 - Drone flight and firing use scaled time. The enemy freeze state is consulted by enemy movement and attack systems. Drone shots can still damage eligible frozen enemies.
 
 ## Known Risks and Open Questions

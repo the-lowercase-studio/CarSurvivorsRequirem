@@ -65,7 +65,7 @@ It is not responsible for:
   - InputPromptService (Assets/Scripts/Input/InputPromptService.cs) implements IInputPromptProvider and raises OnPromptsChanged whenever device family, keyboard theme, or active bindings change. Resolves InputPromptDescriptor (IsValid, IsBound, IsAvailable, Family, PrimarySprite, PrimaryLabel, ControlPath, Parts, Alternatives) with descriptor caching.
   - InputRuntimeDriver (Assets/Scripts/Input/InputRuntimeDriver.cs, DefaultExecutionOrder(-500)) is spawned and injected by ProjectInstaller.OnContainerBuilt (DontDestroyOnLoad) so direct non-Boot scene launches initialize IInputRuntime before scene Awake; Boot.unity's scene-placed InputRuntimeDriver checks TryAcquireDriver() in Awake and destroys itself if a driver is already active. Calls Initialize on Awake, runs SampleDeviceActivity and DispatchPendingCommands each Update, forwards OnApplicationFocus, and calls Suspend on OnDestroy.
   - UiInputScope (Assets/Scripts/UI/Input/UiInputScope.cs) configures InputSystemUIInputModule with cancel unassigned (null) and deselectOnBackgroundClick = false, updates directional navigation for dynamic TMP_Dropdown lists, scrolls ScrollRect containers into view, restores focus when switching from mouse to gamepad without unintended activation, retains focus on a closed TMP_Dropdown after selection/collapse, and handles Cancel on expanded dropdowns or focused input fields via TryHandleWidgetCancel. When cancelling an expanded TMP_Dropdown, PrepareDropdownListForImmediateCancel immediately hides/disables the spawned Dropdown List and tracks _closingDropdown until !IsExpanded so TMP_Dropdown.Hide()'s fade coroutine cannot bounce selection back into the dying list.
-  - MenuInputCoordinator and GameplayInputCoordinator acquire Menu and Dying/scene scopes, manage child panel focus stacks (Settings, ScoreBoard, Pause child panels), restore last valid parent selectables, and bind Back InputPromptView indicators.
+  - MenuInputCoordinator owns menu and child panel focus. GameplayInputCoordinator manages pause child panels and acquires Dying on player health loss. In Death, it resolves a valid UiInputScope.TerminalDefault first and otherwise uses the authored death default. DemoThankYouPresenter sets TerminalDefault before acquiring its victory Death scope.
 
 - Action maps & control schemes (Assets/InputSystem/InputSystem_Actions.inputactions):
   - Maps: Player (Move with stickDeadzone(min=0.125,max=0.925) on Gamepad leftStick, Brake on Space / Gamepad buttonEast, Reverse as Value/Axis on Gamepad rightTrigger, Interact on E / Gamepad buttonSouth, Look), Global (Pause, ToggleConsole), UI (Navigate, Submit, Cancel, Point, Click, RightClick, MiddleClick, ScrollWheel), Upgrade (SelectChoice1..3 on 1/2/3, Numpad1..3, and Gamepad buttonNorth, buttonWest, buttonSouth [Y, X, A top-to-bottom]), DevConsole (Close, Submit, HistoryPrevious, HistoryNext).
@@ -73,7 +73,7 @@ It is not responsible for:
 
 - Runtime command priority, cursor sync & Switch overrides:
   - Command priority order per frame: ToggleConsole (0) -> DevConsoleClose (1) -> Pause (2) -> UiCancel (3) -> DevConsoleHistory/Submit (4) -> UpgradeSelectChoice (5).
-  - Context precedence (highest to lowest): Loading -> Dying -> Death -> DevConsole -> Menu -> PauseChildPanel -> Pause -> LiveReward -> None.
+  - Context precedence (highest to lowest) is Loading, DevConsole, Death, Dying, PauseChildPanel, Pause, LiveReward, Menu, then None. Command eligibility and per-frame command priority are evaluated separately.
   - LiveReward keeps Player Move, Brake, and Reverse active alongside Upgrade shortcuts without pausing GameTime, while Pause, PauseChildPanel, DevConsole, Death, and Menu suppress Player Move/Brake/Reverse/Interact and emit one-shot OnBrakeCanceled when transitioning out of gameplay eligibility.
   - Stale commands buffered across scene loads or context transitions are dropped via SceneEpoch and ContextGeneration checks plus per-control awaiting-release rearming (AddControlAwaitingRelease / ConsumeActiveControlsUntilRelease).
   - SyncCursorVisibility() hides Cursor.visible when ActiveScheme == InputScheme.Gamepad and restores it on KeyboardMouse (and on Dispose()) while keeping CursorLockMode.None so mouse delta detection continues working.
@@ -98,7 +98,7 @@ It is not responsible for:
 
 ## Validation
 
-- Run Editor configuration validation via Tools -> Input -> Validate Input Configuration (Assets/Scripts/Editor/Tools/InputConfigurationValidator.cs) whenever modifying action maps, glyphs, runtime config, DI installers, or UI prompt bindings (verifies Player/Reverse Axis control type, rightTrigger catalog entry, matching icon/fallback layers, and scene/prefab wiring).
+- When changing input action assets, prompts, or scene wiring, use Tools > Input > Validate Input Configuration. The validator checks action and catalog data, required bindings and prefabs, and scene references. It reuses loaded scenes, opens missing scenes additively for inspection, closes scenes it opened, and restores the prior active scene if still loaded. Device switching and focus behavior require manual verification.
 - Compile check:
   - dotnet build CarSurvivors.Runtime.csproj -p:BuildProjectReferences=false
   - dotnet build CarSurvivors.Editor.csproj -p:BuildProjectReferences=false

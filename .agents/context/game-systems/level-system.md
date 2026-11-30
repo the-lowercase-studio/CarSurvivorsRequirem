@@ -64,12 +64,12 @@ It is not responsible for enemy balance, choosing skill upgrades, score saving, 
   2. LevelController.Awake checks IRunSessionService.TryGetRestoredLevel(out byte restoredLevel, out float restoredExp); if a tier transition snapshot exists, it restores Lvl = Mathf.Max(1, restoredLevel), Exp = Mathf.Max(0f, restoredExp), and MaxExp = _expCurve.Evaluate(safeLevel); otherwise it initializes Lvl = 1, Exp = 0, and MaxExp = _expCurve.Evaluate(1).
   3. PlayerLevelPresenter.Start reads _playerLevelController.LevelData, sets _expSlider.maxValue and then _expSlider.value, and immediately calls UpdateLevelText() so restored levels display on frame 0 without clamping.
   4. EnemyDeathHandler, BarrelEnemyDeathHandler, GolemBoss, and TowerBossBase receive Health.OnNoHealth, play death feedback, and call _expParticleSpawner.Spawn(transform.position, expForKill).
-  5. ExpParticleSpawner periodically drains queued spawns and gets particles from its pool (instantiated and injected via ReflexPrefabInstantiator).
+  5. ExpParticleSpawner periodically drains requests into its injected pool, or drains immediately through DrainQueuedSpawns. It owns active-particle membership. Disable cancels periodic draining. Destroy releases active leases, clears queued and pooled objects, and destroys the staging parent.
   6. Each spawned ExpParticle moves on the flow-field grid until it enters the player layer trigger.
-  7. ExpParticle.CollectExp plays collection audio, shrinks the visual, and calls _playerManager.LevelController.AddExp(_expAmount).
+  7. ExpParticle starts optional collection audio and scaled shrink. Shrink completion awards EXP through LevelController.AddExp, raises OnCanBeReleased, then invokes any optional callback.
   8. LevelController.AddExp applies exp, emits one OnLvlUp per crossed level, then emits OnExpChange for the final level data.
-  9. PlayerLevelPresenter queues level-up visuals and latest same-level exp changes. When the slider reaches a level-up endpoint, it raises OnExpSliderVisualEndValueReached with that level's LevelData.
-  10. SkillUpgradePresenter listens to IPlayerLevelPresenter.OnExpSliderVisualEndValueReached, uses the reached level to queue a new-skill reward every configured interval when possible, otherwise queues an upgrade reward, and renders the returned new-skill or upgrade UI.
+  9. PlayerLevelPresenter queues all level transitions and keeps the latest EXP update. The normal transition sets the new slider range and label before emitting OnExpSliderVisualEndValueReached. FastForward stops active animation, emits every queued transition including the in-flight one, and synchronizes to the controller.
+  10. SkillUpgradePresenter queues a level-tagged reward on OnLvlUp. OnExpSliderVisualEndValueReached advances that level's presentation eligibility. Immediate rewards can bypass waiting level tokens. Non-final tier transitions carry pending rewards through IRunSkillRewardCarryover.
 
 ## Rules and Invariants
 
@@ -82,7 +82,7 @@ It is not responsible for enemy balance, choosing skill upgrades, score saving, 
   - A single AddExp call can trigger multiple OnLvlUp events before the final OnExpChange.
   - OnExpChange is emitted after level-up processing even if one or more OnLvlUp events were emitted first.
 - Ordering or sequencing guarantees:
-  - Skill upgrade UI timing is tied to the visual slider reaching the level-up endpoint, not directly to LevelController.OnLvlUp; the raised event payload is the reached LevelData.
+  - Earn rewards from OnLvlUp. Keep the level visual completion event as the display gate.
   - PlayerLevelPresenter only keeps the latest same-level exp event while level-up animations are pending.
   - Exp particle release is event-driven through IPoolable.OnCanBeReleased and ObjectPool<ExpParticle>.Release.
 - Constraints contributors must preserve:
@@ -117,20 +117,19 @@ It is not responsible for enemy balance, choosing skill upgrades, score saving, 
   - Collection uses linear scale interpolation in ExpParticle.AdvanceCollection and IAudioClipPlayer.
 - Downstream consumers:
   - PlayerLevelPresenter consumes level events for slider and level text animation.
-  - SkillUpgradePresenter consumes IPlayerLevelPresenter.OnExpSliderVisualEndValueReached to trigger level-based skill reward queueing through ISkillUpgradeFlow.
+  - SkillUpgradePresenter consumes OnLvlUp for reward creation and the presenter event for eligibility. See .agents/context/game-systems/skills-system.md for queue and tier carryover.
   - PlayerDeathPresenter and DemoThankYouPresenter read final LevelData.Lvl for end-of-run level text.
   - RunSessionService reads LevelData.Lvl and LevelData.Exp when capturing tier transition snapshots.
   - LevelControllerEditor and GameplayDevCommandsRegistrar (exp command) call AddExp.
 - Cross-system coupling risks:
   - Level state is exposed through IPlayerManager, so player composition changes can break level access.
   - The upgrade UI is coupled to level UI animation completion. Changing slider behavior can change when skill reward UI is shown.
-  - Particle release waits on tween/audio callback paths, so callback ordering bugs can leak pooled particles or delay release.
+  - The shrink completion owns normal EXP award and release. The spawner removes active membership before decrementing and releasing, then fires the release notification. Preserve this order on explicit returns.
 
 ## Known Risks and Open Questions
 
 - Known limitations:
-  - Threshold/divider arrays are assumed to contain at least one usable entry. Empty arrays log an error in Awake() or SetSizeAndMaterialBasedOnExpAmount and return early.
+  - Author at least one valid divider. Missing appearance entries log and skip appearance selection. An empty spawner divider array logs at Awake and still leaves the drain path without a valid lookup.
 - Open design questions:
-  - Should skill-upgrade selection remain tied to the slider animation endpoint and _newSkillLevelInterval, or should a separate level-up gameplay event drive rewards?
 - Suggested follow-up tasks:
   - Monitor high-count EXP particle bursts during late-tier swarms to ensure threshold dividers keep active particle counts well below pool ceilings.

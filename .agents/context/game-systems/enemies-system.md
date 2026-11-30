@@ -2,29 +2,7 @@
 
 ## Purpose
 
-The Enemies system manages runtime enemy entities in Car Survivors. It is responsible for:
-- Standard melee enemy units (such as walking and crawling zombies) and exploding suicide units (such as barrel enemies).
-- Object pooling, pre-warming, and pool recycling for high-density enemy swarms.
-- Locomotion driven by flow fields or off-grid targets, smooth rotation, ground detection, slope snapping, fall physics, fall suppression, lethal void checks, and safeguards against voluntary movement through invalid internal cells.
-- Swarm spawn materialization: immediate inactive enemy checkout alongside Swarm spawn circle VFX with random Y rotation, bottom-to-top vertical shader reveal (`Custom/EnemySurface` and `EnemyTierShineController`), untouchable non-combat gating while materializing, and seamless combat activation upon VFX completion.
-- Collision detection against the player (`EntityLayers.Player`).
-- Line-of-sight checked arc melee attacks and damage application on animation hit frames.
-- Suicide bomber telegraphing, visual feedback (mesh rotation punch and material color/emission lerping), circular telegraph indicators, and area-of-effect detonations.
-- Damage reception, floating damage number emission, and blood impact VFX.
-- Death presentation sequences, failsafe presentation timeouts, and experience particle payouts.
-- Collectible item drops with radial scattering, elevation offsets, and multi-step walkable grid position resolution.
-- Off-chunk enemy relocation to prevent orphaned enemies outside the active player area.
-- Progressive spawn weight redistribution using geometric decay across enemy tiers.
-- Boss encounter coordination, tower landmark tracking, Boss HUD presentation, swarm suppression, and progression portal spawning.
-
-The system is not responsible for:
-- Wave timing, interval calculation, or wave schedule progression (owned by WaveManager).
-- Navigation grid generation, cell tagging, or obstacle baking (owned by GridManager).
-- Flow-field cost, integration, and direction vector field computation (owned by FlowFieldManager).
-- Player car physics, input handling, or car health mechanics (owned by PlayerManager, Health, and ArcadeCarPhysics).
-- Car weapon targeting, projectile trajectories, or player weapon upgrades (owned by skills and projectile systems).
-- Experience collection, level-up calculation, or upgrade selection UI (owned by LevelController and UI system).
-- Boss state machines or internal boss attack routines (owned by GolemStateMachine, MortarTowerStateMachine, and RailgunTowerStateMachine).
+Use this guide for regular melee and barrel enemies, including movement, target selection, damage, death presentation, pool reset, and off-chunk relocation. The wave system owns spawn pacing and cell allocation. The collectibles system owns drop pickup and reward dispatch. Boss encounter details are in the Golem and Tower guides.
 
 ## Reading Map
 
@@ -133,7 +111,7 @@ The system is not responsible for:
   - EnemyDropHandler: Subscribes to Health.OnNoHealth. Fails fast if injected _animationConfig or _gridManager is null. Skips entries where Prefab == null or DropChancePercent <= 0f before rolling RNG. Evaluates configured CollectibleDropEntry drop chance percentages, calculates 360-degree radial scatter positions with height offsets, resolves valid walkable destination points using a 5-tier algorithm (direct target cell, ray-stepping back toward start, start cell, 5-ring spiral search around start cell, or startPos fallback including when WorldGrid is uninitialized), and delegates instantiation to ICollectibleDropNotifier.SpawnCollectible.
   - CollectibleDropNotifier: Implements ICollectibleDropNotifier and ICollectibleDropSuppressor. Validates non-null prefab (ArgumentNullException), manages ObjectPool<GameObject> instances per collectible item prefab, kills competing ScaleToAnimationOnEnable tweens via go.transform.DOKill() on checkout, animates drops with a target-bound DOTween Sequence (.SetTarget(go.transform)) combining DOScale (Ease.OutBack) and DOJump to the resolved target position, and listens to ICollectible.OnCollected and IPoolable.OnCanBeReleased to remove _instancePoolMap tracking and recycle items back into their pools.
   - EnemiesOutsidePlayerChunkTeleporter: Every two seconds, computes exact GridPlayerChunk XZ bounds from corner cells (Cells[0, 0] and Cells[Width - 1, Height - 1] expanded by CellSize * 0.5f, aborting safely if playerChunk is invalid or corner cells are null) and selects active, living, movable enemies outside those XZ bounds whose CanBeTeleported passes (respecting the 3.0s unfrozen post-spawn/post-relocation grace window and skipping materializing enemies). It rechecks eligibility before committing, validates supported hidden placements, and calls ResetAfterRelocation() after assignment (clearing movement state and starting a fresh 3.0s grace period). Knockback/falling enemies retain their trajectory and gravity; there is no below-chunk rescue.
-  - EnemiesSpawner: Implements IOnRandomGridPosSpawner<EnemiesSpawner>, ISwarmEnemySpawner, IEnemySpawnDifficultyController, and IActiveEnemiesProvider. Injects IGridManager, Camera, IRunSessionService, and Reflex.Core.Container. In Awake(), clones active tier EnemySpawnInfo entries (from IRunSessionService.ActiveTierConfig.EnemySpawning.EnemySpawnInfos or scene fallback) via EnemySpawnInfo.CreateRuntimeCopy() into _runtimeEnemiesInfo so redistribution never mutates ScriptableObject assets, and instantiates pooled enemies under an inactive staging parent via ReflexPrefabInstantiator.InstantiateInjectedObject with beforeActivate: enemy => enemy.SetBaseConfig(localInfo.ConfigOverride). Pre-warms pools on Start (suppressing OnSpawnedEntityReleased during pre-warming). Spawns standard wave enemies on off-camera walkable cells outside the player chunk (using _outerSpawnBufferCells and _maxEnemiesPerCell). Spawns swarm enemies inside the player chunk (allowing camera-visible walkable supported cells via requireHiddenFromCamera: false) with immediate inactive materialization during _swarmSpawnVfxPrefab playback. Drives spawn weight updates via EnemiesSpawnChanceRedistributionSystem.
+  - EnemiesSpawner owns the live enemy registry and one pool per runtime enemy entry. Its IEnemyWaveSpawner and ISwarmEnemySpawner contracts feed the same checkout path. A materializing enemy is already counted and active in the hierarchy, with combat gated. Use the wave and pooling guides for placement, reservation and release contracts.
   - EnemiesSpawnChanceRedistributionSystem: Gradually decrements spawn chance of lower-tier enemies after spawn batches and redistributes probability geometrically across higher-tier enemies whose threshold flags are unlocked, operating strictly on cloned runtime EnemySpawnInfo instances. Supports difficulty scalars from external game events via IncreaseSpawnChanceRedistributionFactor.
   - BossEncounterService: Implements IBossEncounterService. Tracks tower landmarks and GolemStatue (RegisterGolemStatue, UnregisterGolemStatue), counts defeated towers against required threshold (default 2, ignoring null tower references in NotifyTowerDefeated) and emits OnTowerDefeated(DefeatedTowersCount, RequiredTowersCount) to unlock GolemStatue for player-triggered Golem awakening, binds boss health to IBossHUDPresenter, suppresses standard swarms via ISwarmFreezer, applies tier boss config overrides from IRunSessionService, and instantiates ground-snapped NextStagePortal instances via ReflexPrefabInstantiator upon Golem defeat.
 
@@ -202,21 +180,13 @@ The system is not responsible for:
     - DEFAULT_GOLEM_DISPLAY_NAME = "ANCIENT GOLEM"
     - DEFAULT_SPAWN_OFFSET_DISTANCE = 15f
     - DEFAULT_REQUIRED_TOWERS = 2
-    - DEFAULT_DELAY_BEFORE_GOLEM_SPAWN = 10.0f
-    - PORTAL_SPAWN_RAYCAST_HEIGHT = 25f
-    - PORTAL_SPAWN_RAYCAST_DISTANCE = 60f
 
 - Runtime flows:
-  - Standard Wave Spawning Flow:
-    1. WaveManager triggers EnemiesSpawner.SpawnAtRandomGridPos(count).
-    2. Spawner queries GridCellsNotVisibleByMainCamera.GetRandomWalkableCellsOutsidePlayerChunk.
-    3. RandomEnemyInfoBasedOnSpawnChance selects enemy prefab configurations based on current weighted probabilities.
-    4. ObjectPool<Enemy>.Get() retrieves an instance, calls Enemy.OnGet(), hooks OnCanBeReleased, sets position, activates GameObject, and increments CurrentlySpawnedObjectsCount.
-    5. EnemiesSpawnChanceRedistributionSystem.RedistributeSpawnChance() progressively shifts spawn weights toward higher tiers.
+  - Standard waves call IEnemyWaveSpawner.SpawnWave. EnemiesSpawner uses weighted selection and supported off-chunk placements, then reports accepted checkouts. Placement, capacity and weight redistribution are documented in .agents/context/game-systems/enemy-spawning-and-waves-system.md.
   - Swarm Spawning & Materialization Flow:
     1. SwarmSpawner invokes EnemiesSpawner.SpawnSpecificEnemy(enemyInfo, count).
     2. Spawner selects walkable, ground-supported, occupancy-valid cells inside the active player chunk via GridCellsNotVisibleByMainCamera.GetRandomWalkableCells(..., requireHiddenFromCamera: false) and TryGetPlacement(..., requireHiddenFromCamera: false) (allowing placement inside the camera view).
-    3. If _swarmSpawnVfxPrefab is assigned, instantiates VFX at spawnPos, immediately checks out the pooled Enemy at spawnPos with random Y rotation, calls enemy.BeginMaterialization(0f), records PendingSpawn with enemy.MaterializationToken, subscribes to vfx.OnVFXFinished, plays the VFX, and sets enemy.SetMaterializationDuration(vfx.LastScheduledDuration). While materializing, the enemy stands idle with its root Collider disabled, revealing bottom-to-top via Custom/EnemySurface shader clipping and fiery crimson-orange emissive edge/rim lighting, and ignores all movement, attacks, collisions, knockback, damage, Nuke clears, and chunk teleportation. When OnVFXFinished fires, HandleSwarmVfxFinished validates the materialization token and ground support and calls enemy.CompleteMaterialization() (or enemy.ReturnToPool() if ground support was lost or the spawner disabled). If _swarmSpawnVfxPrefab is null, the enemy spawns and activates immediately.
+    3. With spawn VFX, EnemiesSpawner checks out an active enemy, starts materialization, reserves a slot and captures its token. The root collider, movement, attacks, damage, knockback and relocation are gated during the shader reveal. Completion releases the reservation, checks the token and support, and either enables combat or returns the enemy. Without VFX, the enemy activates directly.
   - Movement, Grounding, Falling, and Knockback Flow:
     1. FixedUpdate runs EnemyMovementController.MovementHandler().
     2. Raycasts downward (3.5m) against TerrainLayers.Walkable. If grounded, snaps Y smoothly to terrain point with speed 20. If ungrounded, applies 25m/s² downward gravity; if Y drops below -10m, triggers TakeFullHpDamage(). If falling past 1m below last ground point, horizontal movement is paused.
@@ -251,17 +221,7 @@ The system is not responsible for:
     4. A LateUpdate watchdog monitors presentation time: if callbacks do not arrive within _presentationTimeout (5.0s), completion is forced automatically to prevent pooling leaks.
     5. If self-detonated, CompleteDetonationAfterDispatch() completes immediately after explosion dispatch.
     6. Fires OnCompleted, signaling Enemy.OnCanBeReleased for pool recycling.
-  - Collectible Drop Scattering and Walkable Grid Snapping Flow:
-    1. EnemyDropHandler iterates over configured CollectibleDropEntry items and tests drop chance percentages.
-    2. For each drop, calculates a radial angle with jitter and offsets spawn position by YOffset.
-    3. Evaluates target landing position using a 4-step walkable check:
-       a. Tests target cell directly on IGridManager.WorldGrid.
-       b. Ray-steps along the trajectory from target back to start position (4 steps).
-       c. Tests the start position (where the enemy died).
-       d. Executes a 5-ring spiral search around the start cell to find the nearest walkable neighbor.
-       e. Falls back to start position if all checks fail.
-    4. Passes prefab, spawn position, and resolved walkable target position to ICollectibleDropNotifier.SpawnCollectible().
-    5. CollectibleDropNotifier retrieves instance from ObjectPool<GameObject>, attaches pool tracking, and plays concurrent DOScale (Ease.OutBack) and DOJump tweens.
+  - Drop processing is an independent Health.OnNoHealth subscriber. EnemyDropHandler uses the current drop suppression depth and grid walkability to prepare a landing point, then the notifier owns the pickup lifetime. See .agents/context/game-systems/collectibles-system.md.
   - Off-Chunk Enemy Relocation Flow:
     1. EnemiesOutsidePlayerChunkTeleporter executes every 2.0s.
     2. Computes exact `GridPlayerChunk` XZ bounds from `Cells[0, 0]` and `Cells[Width - 1, Height - 1]` expanded by `CellSize * 0.5f` (guarding null corner cells) and identifies active, living enemies outside the chunk in XZ whose `CanBeTeleported` allows relocation (stopped, knocked, airborne, falling, frozen, and recently activated/relocated enemies within `POST_RELOCATION_TELEPORT_GRACE_SECONDS = 3.0f` unfrozen seconds remain untouched; no Y-based rescue is performed).
@@ -270,7 +230,7 @@ The system is not responsible for:
   - Pool Recycling Flow:
     1. EnemiesSpawner observes Enemy.OnCanBeReleased.
     2. Calls Enemy.OnRelease() to unsubscribe internal death listeners and reset animator triggers.
-    3. Deactivates GameObject, removes instance from _instancePoolMap, releases instance back to its ObjectPool<Enemy>, emits OnSpawnedEntityReleased, and decrements CurrentlySpawnedObjectsCount.
+    3. EnemiesSpawner cancels pending materialization if needed, removes membership, resets the enemy, unsubscribes its callback, deactivates the GameObject and removes pool tracking. It publishes OnSpawnedEntityReleased before decrementing CurrentlySpawnedObjectsCount. Prewarm suppresses the release event.
 
 ## Rules and Invariants
 

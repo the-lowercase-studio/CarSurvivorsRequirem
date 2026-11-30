@@ -9,7 +9,7 @@ It is responsible for:
 - Managing collectible instances using UnityEngine.Pool.ObjectPool inside Assets/Scripts/Enemies/CollectibleDropNotifier.cs.
 - Supporting reference-counted drop suppression (ICollectibleDropSuppressor) so screen-clear effects like Nuke do not trigger secondary collectible drop cascades.
 - Spawning and animating collectibles with DOTween (scaling up and jumping/scattering outward).
-- Ensuring target drop locations are walkable grid cells.
+- Preferring walkable target positions for enemy drops.
 - Notifying downstream systems when a skill upgrade collectible (OnSkillUpgradeCollectibleCollected) or power-up collectible (OnPowerUpCollected) is collected.
 
 It is not responsible for:
@@ -91,22 +91,22 @@ It is not responsible for:
   2. On enemy death, Enemy.Health raises OnNoHealth, which triggers EnemyDropHandler.Health_OnNoHealth.
   3. If ICollectibleDropSuppressor.AreDropsSuppressed is false, EnemyDropHandler evaluates each CollectibleDropEntry. For successful rolls, it calculates a circular scatter angle around the enemy position.
   4. EnemyDropHandler calls GetWalkablePosition, testing target position against IGridManager.WorldGrid cell walkability, stepping back towards origin, and performing a 5-cell radius spiral search if blocked.
-  5. EnemyDropHandler calls ICollectibleDropNotifier.SpawnCollectible with prefab, spawn position, and validated target walkable position (or GameplayDevCommandsRegistrar calls SpawnCollectible directly when executing the powerup dev console command).
+  5. EnemyDropHandler supplies the prefab, spawn position and resolved landing position to SpawnCollectible. An uninitialized WorldGrid or an exhausted search falls back to the enemy position. The dev command can supply its own target directly.
   6. CollectibleDropNotifier retrieves or creates a pool for the prefab, activates the instance, sets scale to zero, and plays a joined DOTween sequence (DOScale to 1 with Ease.OutBack and DOJump to target position).
   7. When the player car enters the SkillCrate or PowerUpCollectible trigger collider (EntityLayers.Player), the collectible invokes OnCollected and OnCanBeReleased.
-  8. CollectibleDropNotifier catches OnCollected, pattern-matches ISkillUpgradeCollectible (invoking OnSkillUpgradeCollectibleCollected) or IPowerUpCollectible (invoking OnPowerUpCollected(powerUp.Type)), and returns the instance to its pool.
-  9. SkillUpgradePresenter catches OnSkillUpgradeCollectibleCollected and queues a random skill upgrade request via ISkillUpgradeFlow; NukeEffectService, TimeFreezeService, BubbleShieldService, ArmorService, and FireTailsService catch OnPowerUpCollected for their respective PowerUpType.
+  8. CollectibleDropNotifier dispatches OnSkillUpgradeCollectibleCollected or OnPowerUpCollected from OnCollected. The subsequent OnCanBeReleased callback removes the checkout mapping and returns the instance to its pool.
+  9. SkillUpgradePresenter queues an immediate level-zero stat reward for a collected crate. The Power-Up services receive their typed pickup events while active.
 
 ## Rules and Invariants
 
 - Critical behavior rules:
-  - Drops must never land on impassable grid cells (validated via CellStatusDescriber.IsWalkable).
+  - The enemy drop resolver uses CellStatusDescriber.IsWalkable. Fallback uses the enemy position, so verify placement near blocked cells and before grid initialization.
   - Collectible instances and scatter animations are decoupled from enemy lifetime; items spawn under _collectibleItemsParent at scene root so enemies can be pooled immediately on death.
   - Multiple drop table entries roll independently; a single enemy death can spawn zero, one, or multiple collectibles.
   - Active transform tweens must be killed via transform.DOKill() when a collectible is released to the pool.
   - PowerUpType enum values must remain append-only to preserve serialized prefab values.
 - Ordering or sequencing guarantees:
-  - Collectible pool release resets scale and unhooks events in actionOnRelease before deactivating the GameObject.
+  - Release kills transform tweens, calls the poolable's release and unhooks callbacks before deactivating. Spawn resets scale to zero before beginning the next scatter.
   - DOTween scatter sequence combines scaling and jumping simultaneously via sequence.Join.
 - Constraints contributors must preserve:
   - Centralize drop animation settings in DropAnimationConfiguration assets and inject them via Reflex.
@@ -137,7 +137,7 @@ It is not responsible for:
   - SkillUpgradePresenter listens to ICollectibleDropNotifier.OnSkillUpgradeCollectibleCollected to trigger upgrade popups.
   - NukeEffectService, TimeFreezeService, BubbleShieldService, ArmorService, and FireTailsService listen to ICollectibleDropNotifier.OnPowerUpCollected.
 - Cross-system coupling risks:
-  - If IGridManager is uninitialized during enemy death, GetWalkablePosition falls back to startPos, which may cause drops on impassable cells.
+  - Missing IGridManager injection throws when resolving a chosen drop. An injected manager whose WorldGrid is still uninitialized falls back to the enemy position.
 
 ## Known Risks and Open Questions
 

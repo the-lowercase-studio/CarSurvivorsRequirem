@@ -58,11 +58,11 @@ It is not responsible for:
   - Assets/Scripts/StatusEffects/IKnockable.cs exposes ApplyKnockBack(Vector3 direction, float power, float timeToArriveAtLocation) and is currently internal.
   - Assets/Scripts/StatusEffects/EntityManipulationHelper.cs applies damage and knockback through collider TryGetComponent and GetComponentInParent capability checks:
     - Damage(Collider target, float damage) guards null/disabled colliders and delegates to Damage(target, damage, target.bounds.center).
-    - Damage(Collider target, float damage, Vector3 hitWorldPosition) resolves IDamageable on the collider or its parent; if the target implements IPositionalDamageable, it invokes positionalDamageable.TakeDamage(damage, hitWorldPosition), otherwise it calls damageable.TakeDamage(damage).
+    - TryGetDamageable rejects null or disabled colliders, then resolves the local IDamageable or a parent. The collider overload calls it and forwards the owner and hit position. The owner overload calls IPositionalDamageable when available and otherwise IDamageable.TakeDamage.
     - Knockback(Collider target, Vector3 dir, float range, float timeToArriveAtLocation) resolves IKnockable on the collider or its parent, flattens dir.y = 0, and calls knockable.ApplyKnockBack(dir, range, timeToArriveAtLocation).
 - Runtime flow:
   - Skills, projectiles, power-ups, enemy attacks, or volumes detect a target collider.
-  - Callers either invoke EntityManipulationHelper.Damage (SawBlade passing other.ClosestPoint(transform.position), LasergunTurret passing _hitTargetClosestPoints[i], Landmine using target.bounds.center) or dispatch directly to IPositionalDamageable / IDamageable (MinigunTurret passing hit.ImpactPosition, FireTailsService passing closest point to the overlapping FireHazardNode).
+  - Resolve an owner before deduplicating multi-collider damage. Landmine and Golem Stomp use a per-attack owner set. Lasergun keeps the closest eligible collider for each tracked owner. Other attacks can use per-collider timing or visitation rules, such as Saw and Mortar, so deduplication stays with the attack.
   - Damage flows into the target's IPositionalDamageable or IDamageable implementation.
   - Knockback flows into the target's IKnockable implementation.
 
@@ -85,7 +85,7 @@ It is not responsible for:
 
 - Safe extension areas:
   - Add a new targetable entity by implementing IDamageable (or IPositionalDamageable if hit-position anchoring is needed) and optionally IKnockable.
-  - Add a new skill or hazard effect by applying capabilities through Assets/Scripts/StatusEffects/EntityManipulationHelper.cs or direct TryGetComponent / GetComponentInParent lookup.
+  - Use TryGetDamageable for owned overlap results and Damage(owner, damage, position) for dispatch. Keep target life, layers, support, visibility and per-attack hit rules in the caller.
 - Required dependencies and contracts:
   - Knockback callers outside the current assembly may need visibility changes because Assets/Scripts/StatusEffects/IKnockable.cs is internal.
   - Damage callers require colliders to be on objects that expose IDamageable or have the capability on a parent object as resolved by TryGetComponent + GetComponentInParent.

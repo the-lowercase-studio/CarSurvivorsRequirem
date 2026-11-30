@@ -94,14 +94,14 @@ It does not own damage calculation, target selection, enemy/player death present
   - Enemy.TakeDamage spawns a damage number, decreases health, and only plays blood VFX when Health.IsAlive() remains true.
   - EnemyDeathHandler listens to Health.OnNoHealth, disables physical interaction and visuals, plays death feedback, spawns experience, and completes the pool-release sequence after VFX and audio finish.
   - PlayerManager.Awake caches IHealth from the player object. Player damage and death handlers use the injected IPlayerManager.Health reference.
-  - CombatDrone uses UpdateMaxHealth and ConfigureRegeneration for live stat upgrades. Deployment and respawn set MaxHealth and reset to full before enabling the drone health bar. Drone damage goes directly to its RegenativeHealth component.
+  - CombatDrone updates max health with delta adjustment, preserving a living drone's damage deficit on an increase. Its regen config update clamps the live delay to the new interval when needed. Deployment and respawn reset health and regen at current stats before enabling the view and hurtbox. Drone damage uses its own health after its targetability gate.
   - PlayerDamagedHandler.TakeDamage evaluates combat protection in strict priority order:
     1. If _isPortalTransitionInvulnerable is true (during NextStagePortal or loadtier transition), returns immediately.
     2. If IBubbleShield.IsActive is true, calls _bubbleShield.NotifyDamageAbsorbed() and returns immediately.
     3. If IArmorService.HasArmor is true, calls damage = _armorService.AbsorbDamage(damage), which depletes active armor plates from highest level downward and shakes ArmorPlatesView.
     4. If remaining damage <= 0f, float.IsNaN(damage), or !_playerManager.Health.IsAlive(), returns before reducing base health.
     5. Reduces base player health via ApplyHealthDamage(damage) (which calls _playerManager.Health.DecreaseHealth(damage) normally, or clamps health reduction to Mathf.Min(PlayerDamageConstants.GOD_MODE_MIN_HEALTH, MaxHealth) = 1f when IRunSessionService.IsGodModeEnabled is true), plays damage audio/VFX, and shakes the car visual scale.
-  - PlayerDamagedHandler.TakeFullHpDamage (used for environmental out-of-bounds kills by DeathVolume) returns only if _isPortalTransitionInvulnerable is true; otherwise it calls _armorService.ClearArmorImmediate() and decreases base health by MaxHealth, bypassing both Bubble Shield and god mode.
+  - PlayerDamagedHandler.TakeFullHpDamage respects portal invulnerability. Otherwise it clears armor immediately when present and applies MaxHealth damage directly, bypassing shield and god mode. ArmorService removes pickup and death subscriptions and clears plates on disable. Re-enable restores subscriptions after initial Start setup.
   - ArmorPlatesView Layout and Layering Flow:
     1. Because HealthBarCanvas uses FaceMainCameraDirection with local +Z facing the camera, local +X maps to screen-left and local -X maps to screen-right.
     2. ArmorPlatesView.Initialize(ArmorConfigSO) computes baseVisualRightEdge = _baseHealthBarRect.anchoredPosition.x - (baseWidth * _baseHealthBarRect.pivot.x) and baseCenterY.
@@ -123,7 +123,7 @@ It does not own damage calculation, target selection, enemy/player death present
   - ArmorPlatesView must fail fast in Awake() with InvalidOperationException if _baseHealthBarRect is null or if _plateViews does not contain exactly ArmorConstants.MAX_ARMOR_LEVEL (3) non-null ArmorPlateItemView references.
   - Both HealthBar and ArmorPlatesView must kill active DOTween shake tweens in OnDisable() and OnDestroy().
 - Ordering or sequencing guarantees:
-  - For enemy damage, damage numbers are spawned before health is reduced, and blood VFX plays only if the enemy survives the hit.
+  - Enemy damage feedback requests a popup before applying health loss. Blood VFX follows only while the enemy remains alive. Health validates finite positive deltas, while the player sends normal incoming damage through shield and armor before reaching that guard.
   - For player combat damage, Bubble Shield is checked before Armor, and Armor absorbs damage before base IHealth is reduced.
   - Death handlers are event subscribers to OnNoHealth; they do not poll health.
   - OnNoHealth also raises OnHealthChanged through the internal subscription created in Health.OnEnable.

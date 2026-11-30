@@ -19,6 +19,7 @@ It is not responsible for:
 
 - Primary code locations:
   - Assets/Scripts/VFX/VFXPlayer.cs
+  - Assets/Scripts/Effects/ScaleToAnimationOnEnable.cs
   - Assets/Scripts/VFX/ExplosionVfxPool.cs
   - Assets/Scripts/VFX/PooledExplosionEffect.cs
   - Assets/Scripts/Player/Car/CarVfxEffectsController.cs
@@ -53,8 +54,8 @@ It is not responsible for:
 
 - Core components:
   - VFXPlayer: MonoBehaviour attached to VFX prefabs. On Awake, it caches all child ParticleSystem components (HasParticleSystems). Exposes static CalculateEffectiveDuration(float particleDuration, float simulationSpeed) (guarding NaN/Infinity and dividing by Mathf.Max(0.01f, simulationSpeed) with fallback 1f) and LastScheduledDuration. In Play(VFXPlayConfig), if _particleSystems is empty it immediately calls FinishPlayback() (invoking OnVFXFinished and optional DestroyOnEnd); otherwise it iterates through child ParticleSystems, updates their local scale and simulation speed, computes the longest effective duration scaled by simulationSpeed, triggers playback, and schedules a single-shot Invoke(nameof(OnAllParticlesFinished), _longestParticleDuration). Also exposes StopPlayback() to cancel pending invokes and clear particles immediately.
-  - VFXPlayConfig: Configuration class containing parameters for playing a VFX (Scale, SimulationSpeed, DestroyOnEnd).
-  - ExplosionVfxPool and PooledExplosionEffect: Scene-scoped pool (IExplosionVfxPool) registered in DefaultGameplaySceneInstaller that prewarms PooledExplosionEffect instances (default 32, capacity limit 32) and recycles them in Update once all nested ParticleSystems finish or a scaled watchdog timeout (8s) elapses.
+  - VFXPlayConfig supplies particle scale, simulation speed and destroy-on-end. ScaleToAnimationOnEnable separately resets a host transform to its authored start scale, starts an unscaled scale tween, and kills that owned tween on disable.
+  - ExplosionVfxPool and PooledExplosionEffect: Scene-scoped pool (IExplosionVfxPool) registered in DefaultGameplaySceneInstaller that prewarms PooledExplosionEffect instances (default 32, capacity limit 32) and recycles them when all nested particles finish or a scaled timeout elapses. Capacity exhaustion skips optional playback. Disable disposes active and inactive instances, and enable rebuilds the reserve.
   - CarVfxEffectsController: Implements ICarVfxEffectsController. Listens to ICarController brake and drift events to toggle emission on the stop-light material (CarStopLights material name, setting IsGlowing float parameter) and backlights holder, polls forward/reverse speed every 0.1s for speed trail emission, manages parallel DriftEmitter pools (_driftEmitters for standard tire skid marks and _fireDriftEmitters for Fire Tails burning ribbons) in LateUpdate, and controls rear-wheel constant flame ParticleSystems (_rearWheelConstantFireParticles) and lingering world-space drift flame ParticleSystems (_rearDriftFireTrailParticles).
   - CarDriftTrailSegmentPool and CarDriftTrailSegmentAnchor: Prewarms 8 TrailRenderer segments per rear wheel emitter, suppressing native transform distance sampling (DRIFT_NATIVE_SAMPLE_SUPPRESSION_DISTANCE = 1,000,000f) while manually filtering appended ground-snapped vertices using the template's authored minVertexDistance (0.15m on Fire Tails trails) and pinning active segment heads via CarDriftTrailSegmentAnchor.
   - TireTrackMultiply.shader (Custom/TireTrackMultiply): Single-pass URP HLSL shader using Multiply blending (Blend DstColor Zero), ZWrite Off, ZTest LEqual, Cull Off, and hardware depth bias (Offset -1, -1). Multiplies ground pixels by tread darkness (_BaseColor, _DarknessIntensity, clamped by _MinDarkness = 0.05) and interpolates toward pure white (1, 1, 1) as TrailRenderer vertex alpha fades to 0 or fog increases, leaving underlying road details visible without Z-fighting.
@@ -69,10 +70,7 @@ It is not responsible for:
     2. The caller calls Play with a VFXPlayConfig.
     3. VFXPlayer sets scale and speed overrides on all cached particle systems, plays them, and schedules OnAllParticlesFinished matching the longest particle's main duration.
     4. Upon completion, OnVFXFinished is invoked, and if DestroyOnEnd is set, the GameObject is destroyed.
-  - Swarm Spawn VFX Pacing:
-    1. EnemiesSpawner instantiates a swarm spawn VFX prefab at the target grid cell.
-    2. It calls Play with destroyOnEnd: true and subscribes to OnVFXFinished.
-    3. The enemy prefab is only retrieved from the pool and placed after the spawn VFX completes.
+  - EnemiesSpawner checks out an enemy during its spawn VFX and owns the VFX callback and reservation. Combat unlocks after VFX completion validates the materialization token and support. Pool release or spawner disable cancels any pending VFX and removes its reservation.
   - Laser Charge-up Pacing:
     1. LasergunTurret calls Play on the cumulating VFX when Shoot is triggered.
     2. It listens to OnVFXFinished to fire the actual laser beam, achieving a charging effect.
@@ -92,8 +90,7 @@ It is not responsible for:
   - Custom trail shaders (Custom/TireTrackMultiply and Custom/FireTailsTrail) must declare all material properties inside CBUFFER_START(UnityPerMaterial) to preserve URP SRP Batcher compatibility and include Offset -1, -1 to prevent Z-fighting against road geometry.
   - CarVfxEffectsController.SetParticleSystemsPlaying must gate Play() and Stop(true, ParticleSystemStopBehavior.StopEmitting) on ps.isEmitting rather than ps.isPlaying so world-space emitters with decaying particles can restart emission immediately.
 - Ordering or sequencing guarantees:
-  - Swarm enemy spawning is strictly delayed by the duration of the spawn VFX.
-  - Enemy pooling release is delayed by EnemyDeathHandler until both the death VFX (OnVFXFinished) and audio clip (OnAudioClipFinished) have completed.
+  - EnemyDeathHandler normally waits for death VFX and audio before release. Its presentation watchdog can force completion if a callback never arrives. PlayerDeathHandler uses the death VFX completion event to open the terminal screen.
 - Constraints contributors must preserve:
   - Always clean up event subscriptions (e.g. unsubscribe from OnVFXFinished in OnDisable or upon completion) to avoid memory leaks.
   - Keep vehicle feedback visual states synchronized with ICarController inputs and IFireTailsService / ITimeFreezeState notifications.

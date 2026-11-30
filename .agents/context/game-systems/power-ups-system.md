@@ -266,9 +266,9 @@ It is not responsible for:
   - Armor plates do not passively regenerate; RegenativeHealth heals only base player IHealth. Collecting an Armor pickup increments CurrentLevel (up to 3) and restores all unlocked plates (1..CurrentLevel) to full capacity.
   - Fire Tails ground hazards and fire drift trails emit exclusively while the car is both grounded and drifting (ICarController.IsGrounded && ICarController.IsDrifting). Driving straight displays only the constant rear-wheel hub flames.
   - Fire Tails burn DoT and movement slow never stack across multiple overlapping FireHazardNode spheres; bosses take full burn DoT but are immune to movement slow.
-  - All five services must clean up active state, DOTween sequences, post-processing weights, overlays, speed multipliers, and health bar overrides/plates in OnDisable() and OnDestroy().
+  - Disable removes pickup listeners and clears active state in the owning service. Armor also clears subscriptions and plates in OnDestroy. Nuke cancels pending dispatch on disable.
 - Ordering or sequencing guarantees:
-  - NukeEffectService, TimeFreezeService, BubbleShieldService, ArmorService, and FireTailsService validate configs and initialize buffers/visuals in Awake(), and subscribe to ICollectibleDropNotifier.OnPowerUpCollected in Start().
+  - Nuke, Time Freeze and Bubble Shield subscribe in OnEnable and unsubscribe in OnDisable. Armor and Fire Tails wait for Start to subscribe to pickups and player health, then reattach on later enables and detach on disable. Fire Tails also subscribes to freeze notifications in OnEnable and synchronizes the current freeze state at startup and re-enable.
   - NukeEffectService defers ExecuteNuke() from the OnTriggerEnter pickup callback to the next Update() frame.
   - On Time Freeze end, TimeFreezeService sets _isFrozen = false and updates _accumulatedFrozenSeconds before invoking OnFrozenChanged(false) and resuming paused tweens, ensuring listeners querying IsFrozen or UnfrozenTime inside the callback observe the updated unfrozen state.
 - Constraints contributors must preserve:
@@ -333,17 +333,15 @@ It is not responsible for:
 ## Known Risks and Open Questions
 
 - Known limitations:
-  - MortarShellProjectile.LaunchParabolic (Assets/Scripts/Enemies/Bosses/Towers/MortarTower/Projectiles/MortarShellProjectile.cs) imports Assets.Scripts.PowerUps.Freeze, but its _flightTween and _releaseTween do not call .AsFreezable(). In addition, MortarDiagonalBounceState uses WaitForSeconds in its salvo coroutines without gating on ITimeFreezeState.IsFrozen. As a result, already-launched mortar shells continue flying/detonating and diagonal bounce salvo intervals continue ticking during Time Freeze even while their ground telegraph indicators are paused.
+  - MortarShellProjectile tags flight and pool-return delays with AsFreezable. A tween created after freeze began pauses itself and resumes on thaw. MortarDiagonalBounceState waits for thaw at salvo and step boundaries and uses UnfrozenTime for the gap between salvos. Keep its freeze timing aligned with the tower guide.
   - TimeFreezeService.PauseFreezableTweens() snapshots and pauses playing freezable tweens only at the moment Time Freeze transitions from unfrozen to frozen. If any tween tagged with .AsFreezable() is started while IsFrozen is already true (for example from an un-gated coroutine or callback), it will not be paused automatically.
   - GolemLinearAttackHitbox and MortarBoulderHitbox pause their movement sequences (.AsFreezable()) and OnUpdate overlap polling during Time Freeze, but their trigger BoxColliders remain enabled and their OnTriggerEnter methods do not check ITimeFreezeState.IsFrozen. If the player car drives into a stationary frozen boulder or linear fist hitbox, contact damage is still applied. Additionally, MortarBoulderHitbox._rotationTween (visual spin loop) is not marked .AsFreezable().
   - PowerUpConstants defines SFX_PICKUP_NUKE, SFX_PICKUP_FREEZE, SFX_PICKUP_SHIELD, SFX_PICKUP_FIRE_TAILS, SFX_ARMOR_START, MAX_EFFECT_WEIGHT, and MIN_EFFECT_WEIGHT, which are currently unused in runtime code (each service plays its active start/pickup/blast SFX key directly).
   - NukeEffectService tracks pending execution with a single boolean (_isPendingExecution); collecting two Nuke pickups within the same frame executes only a single Nuke pass on the next Update.
 - Open design questions:
-  - Should in-flight MortarShellProjectile trajectories and MortarDiagonalBounceState salvo coroutines pause during Time Freeze to stay synchronized with their paused CircularTelegraphIndicator visuals?
   - Should stationary boss hitboxes (MortarBoulderHitbox, GolemLinearAttackHitbox) suppress OnTriggerEnter damage while ITimeFreezeState.IsFrozen is true, or remain contact hazards if the player drives into them?
   - Should HUD UI display active countdown icons/bars for Freeze Timer, Bubble Shield, and Fire Tails durations?
 - Suggested follow-up tasks:
-  - Chain .AsFreezable() onto MortarShellProjectile._flightTween and _releaseTween, and gate MortarDiagonalBounceState coroutine waits on ITimeFreezeState.IsFrozen if full projectile freeze parity is desired.
   - Chain .AsFreezable() onto MortarBoulderHitbox._rotationTween and optionally guard OnTriggerEnter with ITimeFreezeState.IsFrozen in MortarBoulderHitbox and GolemLinearAttackHitbox.
-  - Pause newly created freezable tweens immediately inside TimeFreezeExtensions.AsFreezable if TimeFreezeService is currently frozen, or provide a registration helper.
+  - For a new freezable tween path, verify what happens when it begins during an active freeze. The service snapshots playing tweens only on freeze entry.
   - Tune enemy drop table percentages on enemy prefabs in the Unity Editor to include Armor.prefab and FireTails.prefab alongside existing power-up drops.
