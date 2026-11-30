@@ -11,8 +11,9 @@ namespace Assets.Scripts.Storage
     public static class AppStorage
     {
         private static readonly string _settingsFilePath = Path.Combine(GetDataDirectoryPath(), GetStorageFileName());
+        private static readonly object _writeLock = new();
 
-        private static Dictionary<string, JToken> _settingsCache;
+        private static volatile Dictionary<string, JToken> _settingsCache;
 
         static AppStorage()
         {
@@ -21,7 +22,14 @@ namespace Assets.Scripts.Storage
 
         public static bool TryGetRawToken(string key, out JToken token)
         {
-            return _settingsCache.TryGetValue(key, out token);
+            if (_settingsCache.TryGetValue(key, out JToken storedToken))
+            {
+                token = storedToken?.DeepClone();
+                return true;
+            }
+
+            token = null;
+            return false;
         }
 
         public static bool TryGetValue<T>(string key, out T value)
@@ -44,21 +52,57 @@ namespace Assets.Scripts.Storage
 
         public static void SetValue<T>(string key, T value)
         {
-            try
+            lock (_writeLock)
             {
-                string dataDirectory = GetDataDirectoryPath();
-                if (!Directory.Exists(dataDirectory))
+                string stagedPath = _settingsFilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                bool hasStagedFile = false;
+                try
                 {
-                    Directory.CreateDirectory(dataDirectory);
-                }
+                    var updatedCache = new Dictionary<string, JToken>(_settingsCache)
+                    {
+                        [key] = JToken.FromObject(value)
+                    };
+                    string json = JsonConvert.SerializeObject(updatedCache, Formatting.Indented);
+                    Directory.CreateDirectory(Path.GetDirectoryName(_settingsFilePath));
 
-                _settingsCache[key] = JToken.FromObject(value);
-                var json = JsonConvert.SerializeObject(_settingsCache, Formatting.Indented);
-                File.WriteAllText(_settingsFilePath, json);
-            }
-            catch (Exception ex)
-            {
-                Debug.LogError($"[AppStorage] Failed to set value for key '{key}': {ex.Message}");
+                    using (var stream = new FileStream(stagedPath, FileMode.CreateNew, FileAccess.Write))
+                    {
+                        hasStagedFile = true;
+                        using var writer = new StreamWriter(stream);
+                        writer.Write(json);
+                        writer.Flush();
+                        stream.Flush(flushToDisk: true);
+                    }
+
+                    if (File.Exists(_settingsFilePath))
+                    {
+                        File.Replace(stagedPath, _settingsFilePath, null);
+                    }
+                    else
+                    {
+                        File.Move(stagedPath, _settingsFilePath);
+                    }
+
+                    _settingsCache = updatedCache;
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogError($"[AppStorage] Failed to set value for key '{key}': {ex.Message}");
+                }
+                finally
+                {
+                    if (hasStagedFile)
+                    {
+                        try
+                        {
+                            File.Delete(stagedPath);
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.LogWarning($"[AppStorage] Could not clean up staged file '{stagedPath}': {ex.Message}");
+                        }
+                    }
+                }
             }
         }
 

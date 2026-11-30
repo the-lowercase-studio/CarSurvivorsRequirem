@@ -396,32 +396,54 @@ namespace Assets.Scripts.Editor.Tools
         private static void ValidateScenes(InputActionAsset expectedAsset, ValidationReport report)
         {
             Scene activeScene = SceneManager.GetActiveScene();
-            if (activeScene.isDirty)
-            {
-                report.Warnings.Add($"Active scene '{activeScene.path}' has unsaved changes; skipping scene open validation.");
-                return;
-            }
-
-            string previousScenePath = activeScene.path;
+            SceneSetup[] originalSetup = EditorSceneManager.GetSceneManagerSetup();
 
             try
             {
-                ValidateBootScene(expectedAsset, report);
-                ValidateMainMenuScene(expectedAsset, report);
-                ValidateGameplayScene(expectedAsset, report);
+                ValidateScene(BOOT_SCENE_PATH, originalSetup, expectedAsset, report, ValidateBootScene);
+                ValidateScene(MAIN_MENU_SCENE_PATH, originalSetup, expectedAsset, report, ValidateMainMenuScene);
+                ValidateScene(GAMEPLAY_SCENE_PATH, originalSetup, expectedAsset, report, ValidateGameplayScene);
             }
             finally
             {
-                if (!string.IsNullOrEmpty(previousScenePath))
+                if (activeScene.IsValid() && activeScene.isLoaded && SceneManager.GetActiveScene() != activeScene)
                 {
-                    EditorSceneManager.OpenScene(previousScenePath, OpenSceneMode.Single);
+                    SceneManager.SetActiveScene(activeScene);
                 }
             }
         }
 
-        private static void ValidateBootScene(InputActionAsset expectedAsset, ValidationReport report)
+        private static void ValidateScene(
+            string path,
+            SceneSetup[] originalSetup,
+            InputActionAsset expectedAsset,
+            ValidationReport report,
+            Action<Scene, InputActionAsset, ValidationReport> validate)
         {
-            Scene scene = EditorSceneManager.OpenScene(BOOT_SCENE_PATH, OpenSceneMode.Single);
+            Scene scene = SceneManager.GetSceneByPath(path);
+            if (scene.IsValid() && scene.isLoaded)
+            {
+                validate(scene, expectedAsset, report);
+                return;
+            }
+
+            bool wasInSetup = Array.Exists(originalSetup, setup => setup.path == path);
+            scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+            try
+            {
+                validate(scene, expectedAsset, report);
+            }
+            finally
+            {
+                if (!EditorSceneManager.CloseScene(scene, removeScene: !wasInSetup))
+                {
+                    report.Errors.Add($"Could not restore the Editor scene setup after inspecting '{path}'.");
+                }
+            }
+        }
+
+        private static void ValidateBootScene(Scene scene, InputActionAsset expectedAsset, ValidationReport report)
+        {
             ValidateSceneEventSystem(scene, expectedAsset, report);
 
             List<InputRuntimeDriver> drivers = FindSceneComponents<InputRuntimeDriver>(scene);
@@ -431,9 +453,8 @@ namespace Assets.Scripts.Editor.Tools
             }
         }
 
-        private static void ValidateMainMenuScene(InputActionAsset expectedAsset, ValidationReport report)
+        private static void ValidateMainMenuScene(Scene scene, InputActionAsset expectedAsset, ValidationReport report)
         {
-            Scene scene = EditorSceneManager.OpenScene(MAIN_MENU_SCENE_PATH, OpenSceneMode.Single);
             ValidateSceneEventSystem(scene, expectedAsset, report);
 
             List<UiInputScope> scopes = FindSceneComponents<UiInputScope>(scene);
@@ -491,9 +512,8 @@ namespace Assets.Scripts.Editor.Tools
             }
         }
 
-        private static void ValidateGameplayScene(InputActionAsset expectedAsset, ValidationReport report)
+        private static void ValidateGameplayScene(Scene scene, InputActionAsset expectedAsset, ValidationReport report)
         {
-            Scene scene = EditorSceneManager.OpenScene(GAMEPLAY_SCENE_PATH, OpenSceneMode.Single);
             ValidateSceneEventSystem(scene, expectedAsset, report);
 
             List<UiInputScope> scopes = FindSceneComponents<UiInputScope>(scene);

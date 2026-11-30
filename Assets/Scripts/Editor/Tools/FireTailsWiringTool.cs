@@ -49,19 +49,6 @@ namespace Assets.Scripts.Editor.Tools
                 AssetDatabase.CreateAsset(config, CONFIG_PATH);
             }
 
-            SerializedObject so = new SerializedObject(config);
-            so.FindProperty("_durationSeconds").floatValue = 8.0f;
-            so.FindProperty("_hazardLifetimeSeconds").floatValue = 3.5f;
-            so.FindProperty("_trailFadeOutDuration").floatValue = 0.5f;
-            so.FindProperty("_spawnIntervalDistance").floatValue = 1.2f;
-            so.FindProperty("_hazardRadius").floatValue = 1.1f;
-            so.FindProperty("_damagePerTick").floatValue = 25f;
-            so.FindProperty("_tickIntervalSeconds").floatValue = 0.5f;
-            so.FindProperty("_overlapCheckIntervalSeconds").floatValue = 0.1f;
-            so.FindProperty("_slowFactor").floatValue = 0.6f;
-            so.ApplyModifiedPropertiesWithoutUndo();
-
-            EditorUtility.SetDirty(config);
             return config;
         }
 
