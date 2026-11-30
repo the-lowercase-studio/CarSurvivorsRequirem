@@ -40,6 +40,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Projectiles
 
         private readonly Collider[] _hitBuffer = new Collider[16];
         private IObjectPool<MortarShellProjectile> _pool;
+        private ITimeFreezeState _timeFreezeState;
         private Tween _flightTween;
         private Tween _releaseTween;
         private Vector3 _lastValidHorizontalDir = Vector3.forward;
@@ -58,9 +59,10 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Projectiles
             KillTweens();
         }
 
-        public void SetPool(IObjectPool<MortarShellProjectile> pool)
+        public void SetPool(IObjectPool<MortarShellProjectile> pool, ITimeFreezeState timeFreezeState = null)
         {
             _pool = pool;
+            _timeFreezeState = timeFreezeState;
         }
 
         public void LaunchParabolic(Vector3 startPosition, Vector3 targetPosition, float jumpPower, float duration, Action onLanded)
@@ -97,10 +99,12 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Projectiles
                 transform.rotation = ComputeTrajectoryRotation(currentTangent, spinAngle);
             })
             .SetEase(Ease.Linear)
+            .AsFreezable()
             .OnComplete(() =>
             {
                 onLanded?.Invoke();
             });
+            PauseTweenIfAlreadyFrozen(_flightTween);
         }
 
         public void Detonate(float radius, float damage)
@@ -143,7 +147,8 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Projectiles
             _releaseTween = DOVirtual.DelayedCall(releaseDelay, () =>
             {
                 ReturnToPool();
-            });
+            }, ignoreTimeScale: false).AsFreezable();
+            PauseTweenIfAlreadyFrozen(_releaseTween);
         }
 
         public void ReturnToPool()
@@ -172,6 +177,11 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Projectiles
 
         private void KillTweens()
         {
+            if (_timeFreezeState != null)
+            {
+                _timeFreezeState.OnFrozenChanged -= HandleFrozenChanged;
+            }
+
             if (_flightTween != null && _flightTween.IsActive())
             {
                 _flightTween.Kill();
@@ -183,6 +193,30 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Projectiles
                 _releaseTween.Kill();
             }
             _releaseTween = null;
+        }
+
+        private void PauseTweenIfAlreadyFrozen(Tween tween)
+        {
+            if (_timeFreezeState == null || !_timeFreezeState.IsFrozen)
+            {
+                return;
+            }
+
+            // The freeze service's start-of-freeze snapshot predates this tween.
+            tween.Pause();
+            _timeFreezeState.OnFrozenChanged += HandleFrozenChanged;
+        }
+
+        private void HandleFrozenChanged(bool isFrozen)
+        {
+            if (isFrozen)
+            {
+                return;
+            }
+
+            _timeFreezeState.OnFrozenChanged -= HandleFrozenChanged;
+            _flightTween?.Play();
+            _releaseTween?.Play();
         }
 
         private void EvaluateTrajectory(float t, Vector3 start, Vector3 target, float jumpPower, out Vector3 position, out Vector3 tangent)

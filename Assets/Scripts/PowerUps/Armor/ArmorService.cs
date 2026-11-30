@@ -39,6 +39,7 @@ namespace Assets.Scripts.PowerUps.Armor
 
         private readonly float[] _currentPlateHealth = new float[ArmorConstants.MAX_ARMOR_LEVEL];
         private int _currentLevel;
+        private bool _hasStarted;
 
         public int CurrentLevel => _currentLevel;
         public bool HasArmor => _currentLevel > 0;
@@ -72,11 +73,36 @@ namespace Assets.Scripts.PowerUps.Armor
             _config.ValidateConfiguration();
         }
 
+        private void OnEnable()
+        {
+            if (_hasStarted)
+            {
+                Subscribe();
+            }
+        }
+
         private void Start()
         {
             _armorPlatesView.Initialize(_config);
             _armorPlatesView.UpdatePlates(_currentLevel, _currentPlateHealth, _config);
+            _hasStarted = true;
+            Subscribe();
+        }
 
+        private void OnDisable()
+        {
+            Unsubscribe();
+            ClearArmorImmediate();
+        }
+
+        private void OnDestroy()
+        {
+            Unsubscribe();
+            ClearArmorImmediate();
+        }
+
+        private void Subscribe()
+        {
             if (_collectibleDropNotifier != null)
             {
                 _collectibleDropNotifier.OnPowerUpCollected += HandlePowerUpCollected;
@@ -88,12 +114,7 @@ namespace Assets.Scripts.PowerUps.Armor
             }
         }
 
-        private void OnDisable()
-        {
-            ClearArmorImmediate();
-        }
-
-        private void OnDestroy()
+        private void Unsubscribe()
         {
             if (_collectibleDropNotifier != null)
             {
@@ -104,8 +125,6 @@ namespace Assets.Scripts.PowerUps.Armor
             {
                 _playerManager.Health.OnNoHealth -= HandlePlayerNoHealth;
             }
-
-            ClearArmorImmediate();
         }
 
         public float AbsorbDamage(float incomingDamage)
@@ -176,7 +195,7 @@ namespace Assets.Scripts.PowerUps.Armor
 
         private void HandlePowerUpCollected(PowerUpType type)
         {
-            if (type != PowerUpType.Armor)
+            if (!isActiveAndEnabled || type != PowerUpType.Armor)
             {
                 return;
             }

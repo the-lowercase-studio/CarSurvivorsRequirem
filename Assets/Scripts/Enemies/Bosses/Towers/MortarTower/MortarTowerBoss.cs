@@ -136,10 +136,11 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower
                 _boulderHitbox.gameObject.SetActive(false);
             }
 
+            _shellPool.SetTimeFreezeState(TimeFreezeState);
             _stateMachine = new MortarTowerStateMachine();
             _idleState = new MortarIdleState(this);
             _clusterBurstState = new MortarClusterBurstState(this);
-            _diagonalBounceState = new MortarDiagonalBounceState(this);
+            _diagonalBounceState = new MortarDiagonalBounceState(this, TimeFreezeState);
             _rollingBoulderState = new MortarRollingBoulderState(this);
             _cooldownState = new MortarCooldownState(this);
             _defeatedState = new MortarDefeatedState(this);

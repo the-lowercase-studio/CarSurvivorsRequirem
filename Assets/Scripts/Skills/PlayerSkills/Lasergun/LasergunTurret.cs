@@ -28,6 +28,7 @@ namespace Assets.Scripts.Skills.PlayerSkills.Lasergun
         private IAudioClipPlayer _audioClipPlayer;
         private LineRenderer[] _laserLineRenderers;
         private Collider[] _trackedTargets = new Collider[SkillConstants.MIN_NUMBER_OF_TARGETS];
+        private IDamageable[] _trackedTargetOwners = new IDamageable[SkillConstants.MIN_NUMBER_OF_TARGETS];
         private float[] _trackedTargetDistancesSqr = new float[SkillConstants.MIN_NUMBER_OF_TARGETS];
         private Collider[] _hitTargets = new Collider[SkillConstants.MIN_NUMBER_OF_TARGETS];
         private Vector3[] _hitTargetClosestPoints = new Vector3[SkillConstants.MIN_NUMBER_OF_TARGETS];
@@ -198,7 +199,7 @@ namespace Assets.Scripts.Skills.PlayerSkills.Lasergun
             {
                 Collider target = _targetBuffer[i];
 
-                if (target == null || !target.enabled)
+                if (!EntityManipulationHelper.TryGetDamageable(target, out IDamageable damageable))
                 {
                     continue;
                 }
@@ -210,17 +211,23 @@ namespace Assets.Scripts.Skills.PlayerSkills.Lasergun
                     continue;
                 }
 
-                InsertTarget(target, currentDistanceSqr);
+                InsertTarget(target, damageable, currentDistanceSqr);
             }
 
             _primaryTarget = _trackedTargetsCount > 0 ? _trackedTargets[0] : null;
         }
 
-        private void InsertTarget(Collider target, float distanceSqr)
+        private void InsertTarget(Collider target, IDamageable damageable, float distanceSqr)
         {
-            int targetIndex;
-
-            if (_trackedTargetsCount < _trackedTargets.Length)
+            int targetIndex = Array.IndexOf(_trackedTargetOwners, damageable, 0, _trackedTargetsCount);
+            if (targetIndex >= 0)
+            {
+                if (distanceSqr >= _trackedTargetDistancesSqr[targetIndex])
+                {
+                    return;
+                }
+            }
+            else if (_trackedTargetsCount < _trackedTargets.Length)
             {
                 targetIndex = _trackedTargetsCount;
                 _trackedTargetsCount++;
@@ -237,6 +244,7 @@ namespace Assets.Scripts.Skills.PlayerSkills.Lasergun
             }
 
             _trackedTargets[targetIndex] = target;
+            _trackedTargetOwners[targetIndex] = damageable;
             _trackedTargetDistancesSqr[targetIndex] = distanceSqr;
 
             while (targetIndex > 0 && _trackedTargetDistancesSqr[targetIndex] < _trackedTargetDistancesSqr[targetIndex - 1])
@@ -250,6 +258,8 @@ namespace Assets.Scripts.Skills.PlayerSkills.Lasergun
         {
             (_trackedTargets[firstIndex], _trackedTargets[secondIndex]) =
                 (_trackedTargets[secondIndex], _trackedTargets[firstIndex]);
+            (_trackedTargetOwners[firstIndex], _trackedTargetOwners[secondIndex]) =
+                (_trackedTargetOwners[secondIndex], _trackedTargetOwners[firstIndex]);
             (_trackedTargetDistancesSqr[firstIndex], _trackedTargetDistancesSqr[secondIndex]) =
                 (_trackedTargetDistancesSqr[secondIndex], _trackedTargetDistancesSqr[firstIndex]);
         }
@@ -356,6 +366,7 @@ namespace Assets.Scripts.Skills.PlayerSkills.Lasergun
             for (int i = 0; i < _trackedTargetsCount; i++)
             {
                 _trackedTargets[i] = null;
+                _trackedTargetOwners[i] = null;
                 _trackedTargetDistancesSqr[i] = float.PositiveInfinity;
             }
 
@@ -410,6 +421,7 @@ namespace Assets.Scripts.Skills.PlayerSkills.Lasergun
             ClearTrackedTargets();
 
             Array.Resize(ref _trackedTargets, capacity);
+            Array.Resize(ref _trackedTargetOwners, capacity);
             Array.Resize(ref _trackedTargetDistancesSqr, capacity);
             Array.Resize(ref _hitTargets, capacity);
             Array.Resize(ref _hitTargetClosestPoints, capacity);

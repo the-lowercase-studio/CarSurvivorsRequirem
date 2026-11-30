@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Assets.ScriptableObjects.Skills.PlayerSkills.LandmineSkill;
 using Assets.Scripts.Audio;
 using Assets.Scripts.Extensions;
@@ -16,6 +17,7 @@ namespace Assets.Scripts.Skills.PlayerSkills.LandmineTrap
         [SerializeField] private GameObject _landmineVisual;
         [SerializeField] private VFXPlayer _deathVfxPlayer;
 
+        private readonly HashSet<IDamageable> _damagedOwners = new();
         private IAudioClipPlayer _audioClipPlayer;
         private bool _isInitialized;
 
@@ -80,13 +82,23 @@ namespace Assets.Scripts.Skills.PlayerSkills.LandmineTrap
                 return;
             }
 
-            foreach (Collider collider in colliders)
+            float timeToArriveAtLocation = _config.KnockbackRange.Value * SkillConstants.TIME_TO_ARRIVE_AT_LOCATION_MULTIPLIER;
+            try
             {
-                EntityManipulationHelper.Damage(collider, _config.Damage.Value);
+                foreach (Collider collider in colliders)
+                {
+                    if (EntityManipulationHelper.TryGetDamageable(collider, out IDamageable damageable) &&
+                        _damagedOwners.Add(damageable))
+                    {
+                        EntityManipulationHelper.Damage(damageable, _config.Damage.Value, collider.bounds.center);
+                    }
 
-                float timeToArriveAtLocation = _config.KnockbackRange.Value * SkillConstants.TIME_TO_ARRIVE_AT_LOCATION_MULTIPLIER;
-
-                ApplyExplosionKnockbackOnKnockableEntity(collider, timeToArriveAtLocation);
+                    ApplyExplosionKnockbackOnKnockableEntity(collider, timeToArriveAtLocation);
+                }
+            }
+            finally
+            {
+                _damagedOwners.Clear();
             }
 
             _landmineVisual.SetActive(false);

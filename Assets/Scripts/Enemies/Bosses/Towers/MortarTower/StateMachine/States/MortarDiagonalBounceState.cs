@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Projectiles;
+using Assets.Scripts.PowerUps.Freeze;
 using UnityEngine;
 
 namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.StateMachine.States
@@ -10,13 +11,15 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.StateMachine.States
         private static readonly float[] _diagonalAngles = new float[] { 45f, 135f, 225f, 315f };
 
         private readonly MortarTowerBoss _boss;
+        private readonly ITimeFreezeState _timeFreezeState;
         private readonly List<Coroutine> _rayCoroutines = new List<Coroutine>();
         private Coroutine _salvoCoroutine;
         private bool _isExited;
 
-        public MortarDiagonalBounceState(MortarTowerBoss boss)
+        public MortarDiagonalBounceState(MortarTowerBoss boss, ITimeFreezeState timeFreezeState = null)
         {
             _boss = boss;
+            _timeFreezeState = timeFreezeState;
         }
 
         public void Enter()
@@ -61,6 +64,11 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.StateMachine.States
 
             for (int s = 0; s < salvoCount; s++)
             {
+                while (!_isExited && _timeFreezeState?.IsFrozen == true)
+                {
+                    yield return null;
+                }
+
                 if (_isExited)
                 {
                     yield break;
@@ -70,7 +78,11 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.StateMachine.States
 
                 if (s < salvoCount - 1)
                 {
-                    yield return new WaitForSeconds(_boss.Config.Attack2EnrageSalvoInterval);
+                    float nextSalvoTime = GetUnfrozenTime() + _boss.Config.Attack2EnrageSalvoInterval;
+                    while (!_isExited && GetUnfrozenTime() < nextSalvoTime)
+                    {
+                        yield return null;
+                    }
                 }
             }
 
@@ -124,7 +136,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.StateMachine.States
                 centerLanded = true;
             }
 
-            while (!centerLanded && !_isExited)
+            while ((!centerLanded || _timeFreezeState?.IsFrozen == true) && !_isExited)
             {
                 yield return null;
             }
@@ -148,7 +160,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.StateMachine.States
                 _rayCoroutines.Add(c);
             }
 
-            while (activeRays > 0 && !_isExited)
+            while ((activeRays > 0 || _timeFreezeState?.IsFrozen == true) && !_isExited)
             {
                 yield return null;
             }
@@ -206,7 +218,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.StateMachine.States
                     stepLanded = true;
                 }
 
-                while (!stepLanded && !_isExited)
+                while ((!stepLanded || _timeFreezeState?.IsFrozen == true) && !_isExited)
                 {
                     yield return null;
                 }
@@ -215,6 +227,11 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.StateMachine.States
             }
 
             onRayCompleted?.Invoke();
+        }
+
+        private float GetUnfrozenTime()
+        {
+            return _timeFreezeState?.UnfrozenTime ?? Time.time;
         }
     }
 }

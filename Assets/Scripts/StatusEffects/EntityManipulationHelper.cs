@@ -16,21 +16,28 @@ namespace Assets.Scripts.StatusEffects
 
         public static void Damage(Collider target, float damage, Vector3 hitWorldPosition)
         {
-            if (target == null || !target.enabled)
+            if (TryGetDamageable(target, out IDamageable damageable))
             {
-                return;
+                Damage(damageable, damage, hitWorldPosition);
             }
+        }
 
-            if (target.TryGetComponent(out IDamageable damageable) || (damageable = target.GetComponentInParent<IDamageable>()) != null)
+        public static bool TryGetDamageable(Collider target, out IDamageable damageable)
+        {
+            damageable = null;
+            return target != null && target.enabled &&
+                (target.TryGetComponent(out damageable) || (damageable = target.GetComponentInParent<IDamageable>()) != null);
+        }
+
+        public static void Damage(IDamageable damageable, float damage, Vector3 hitWorldPosition)
+        {
+            if (damageable is IPositionalDamageable positionalDamageable)
             {
-                if (damageable is IPositionalDamageable positionalDamageable)
-                {
-                    positionalDamageable.TakeDamage(damage, hitWorldPosition);
-                }
-                else
-                {
-                    damageable.TakeDamage(damage);
-                }
+                positionalDamageable.TakeDamage(damage, hitWorldPosition);
+            }
+            else
+            {
+                damageable.TakeDamage(damage);
             }
         }
 

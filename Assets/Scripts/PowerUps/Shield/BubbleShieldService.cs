@@ -53,7 +53,7 @@ namespace Assets.Scripts.PowerUps.Shield
             _visualController.SetColor(_config.ShieldColor);
         }
 
-        private void Start()
+        private void OnEnable()
         {
             if (_collectibleDropNotifier != null)
             {
@@ -92,11 +92,6 @@ namespace Assets.Scripts.PowerUps.Shield
 
         private void OnDisable()
         {
-            DeactivateImmediately();
-        }
-
-        private void OnDestroy()
-        {
             if (_collectibleDropNotifier != null)
             {
                 _collectibleDropNotifier.OnPowerUpCollected -= HandlePowerUpCollected;
@@ -120,7 +115,7 @@ namespace Assets.Scripts.PowerUps.Shield
 
         private void HandlePowerUpCollected(PowerUpType powerUpType)
         {
-            if (powerUpType == PowerUpType.BubbleShield)
+            if (isActiveAndEnabled && powerUpType == PowerUpType.BubbleShield)
             {
                 StartOrResetShield();
             }

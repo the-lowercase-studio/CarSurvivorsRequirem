@@ -222,6 +222,7 @@ namespace Assets.Scripts.Editor.Tests
             AssertArmorState(harness, expectedLevel: 0, expectedTotalArmor: 0f, expectedPlateVisibility: new[] { false, false, false });
 
             // Act & Assert — OnDestroy clears armor and unsubscribes
+            InvokeLifecycleMethod(harness.Service, "OnEnable");
             GrantArmorLevels(harness.DropNotifier, 1);
             InvokeLifecycleMethod(harness.Service, "OnDestroy");
             AssertArmorState(harness, expectedLevel: 0, expectedTotalArmor: 0f, expectedPlateVisibility: new[] { false, false, false });
