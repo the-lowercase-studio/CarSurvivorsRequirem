@@ -3,12 +3,30 @@
   "FullScreenMode": 3,
   "DamageNumbersEnabled": true,
   "ScoreBoard": [
-    590,
-    361,
-    299,
-    265,
-    259,
-    242
+    {
+      "TimeSeconds": 590,
+      "HasSurvived": false
+    },
+    {
+      "TimeSeconds": 361,
+      "HasSurvived": false
+    },
+    {
+      "TimeSeconds": 347,
+      "HasSurvived": false
+    },
+    {
+      "TimeSeconds": 299,
+      "HasSurvived": false
+    },
+    {
+      "TimeSeconds": 265,
+      "HasSurvived": false
+    },
+    {
+      "TimeSeconds": 259,
+      "HasSurvived": false
+    }
   ],
   "GraphicsQuality": "High",
   "Resolution": {

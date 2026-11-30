@@ -57,6 +57,7 @@ namespace Assets.Scripts.LevelSystem.Exp
         [SerializeField, Range(0, 30f)] private float _spawningCircleRadius;
 
         private readonly Queue<ExpParticleSpawnData> _queuedExpSpawns = new();
+        private readonly HashSet<ExpParticle> _activeParticles = new();
         private IObjectPool<ExpParticle> _expParticlePool;
         private Transform _injectionStagingParent;
 
@@ -86,6 +87,7 @@ namespace Assets.Scripts.LevelSystem.Exp
                     _injectionStagingParent),
                 actionOnGet: OnGet,
                 actionOnRelease: OnRelease,
+                actionOnDestroy: DestroyParticle,
                 defaultCapacity: 20,
                 maxSize: 100
             );
@@ -107,6 +109,20 @@ namespace Assets.Scripts.LevelSystem.Exp
 
         private void OnDestroy()
         {
+            foreach (ExpParticle particle in _activeParticles)
+            {
+                if (particle != null)
+                {
+                    OnRelease(particle);
+                    DestroyParticle(particle);
+                }
+            }
+
+            _activeParticles.Clear();
+            CurrentlySpawnedObjectsCount = 0;
+            _expParticlePool?.Clear();
+            _queuedExpSpawns.Clear();
+
             if (_injectionStagingParent != null)
             {
                 if (Application.isPlaying)
@@ -141,25 +157,45 @@ namespace Assets.Scripts.LevelSystem.Exp
         private void OnGet(ExpParticle expParticle)
         {
             expParticle.OnGet();
+            expParticle.OnExpReachedTarget += ExpParticle_OnExpReachedTarget;
             expParticle.OnCanBeReleased += ExpParticle_OnRelease;
-            expParticle.gameObject.SetActive(true);
+            _activeParticles.Add(expParticle);
             CurrentlySpawnedObjectsCount++;
+            expParticle.gameObject.SetActive(true);
         }
 
         private void OnRelease(ExpParticle expParticle)
         {
-            expParticle.OnRelease();
+            expParticle.OnExpReachedTarget -= ExpParticle_OnExpReachedTarget;
             expParticle.OnCanBeReleased -= ExpParticle_OnRelease;
+            expParticle.OnRelease();
             expParticle.gameObject.SetActive(false);
-            OnSpawnedEntityReleased?.Invoke(this, EventArgs.Empty);
-            CurrentlySpawnedObjectsCount--;
+        }
+
+        private static void DestroyParticle(ExpParticle expParticle)
+        {
+            if (expParticle == null)
+            {
+                return;
+            }
+
+            if (Application.isPlaying)
+            {
+                Destroy(expParticle.gameObject);
+            }
+            else
+            {
+                DestroyImmediate(expParticle.gameObject);
+            }
         }
 
         private void ExpParticle_OnRelease(object sender, EventArgs args)
         {
-            if (sender is ExpParticle expParticle)
+            if (sender is ExpParticle expParticle && _activeParticles.Remove(expParticle))
             {
+                CurrentlySpawnedObjectsCount--;
                 _expParticlePool.Release(expParticle);
+                OnSpawnedEntityReleased?.Invoke(this, EventArgs.Empty);
             }
         }
 
@@ -181,8 +217,7 @@ namespace Assets.Scripts.LevelSystem.Exp
                 float expPart = exp / expTresholdDevider.Divider;
                 for (int i = 0; i < expTresholdDevider.Divider; i++)
                 {
-                    ExpParticle expParticle = SpawnExpParticleOnRandomPointInSphere(expPart, sphereCenterPos);
-                    expParticle.OnExpReachedTarget += ExpParticle_OnExpReachedTarget;
+                    SpawnExpParticleOnRandomPointInSphere(expPart, sphereCenterPos);
                 }
             }
         }
@@ -200,7 +235,7 @@ namespace Assets.Scripts.LevelSystem.Exp
             return _expTresholdDeviders[0];
         }
 
-        private ExpParticle SpawnExpParticleOnRandomPointInSphere(float exp, Vector3 sphereCenterPos)
+        private void SpawnExpParticleOnRandomPointInSphere(float exp, Vector3 sphereCenterPos)
         {
             Vector3 randomPos = RandomUtility.GetRandomPointInSphere(sphereCenterPos, _spawningCircleRadius);
             randomPos.y = _particlesYOffset;
@@ -210,16 +245,14 @@ namespace Assets.Scripts.LevelSystem.Exp
             expParticle.transform.position = randomPos;
             expParticle.transform.rotation = Quaternion.identity;
             expParticle.SetSizeAndMaterialBasedOnExpAmount(exp);
-
-            return expParticle;
         }
 
         private void ExpParticle_OnExpReachedTarget(object sender, EventArgs e)
         {
             if (sender is ExpParticle expParticle)
             {
-                expParticle.CollectExp();
                 expParticle.OnExpReachedTarget -= ExpParticle_OnExpReachedTarget;
+                expParticle.CollectExp();
             }
         }
     }
