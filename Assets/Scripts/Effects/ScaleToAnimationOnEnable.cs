@@ -8,32 +8,21 @@ namespace Assets.Scripts.Effects
         [SerializeField] private Vector3 _startScale = Vector3.one;
         [SerializeField] private Vector3 _endScale = Vector3.one;
         [SerializeField] private float _scalingDuration = 0.3f;
-        private RectTransform _rectTransform;
-
-        private void Awake()
-        {
-            if (TryGetComponent(out RectTransform rectTransform))
-            {
-                _rectTransform = rectTransform;
-            }
-        }
+        private Tween _scaleTween;
 
         private void OnEnable()
         {
-            if (_rectTransform is null)
+            transform.localScale = _startScale;
+            _scaleTween = transform.DOScale(_endScale, _scalingDuration).SetUpdate(true).OnKill(() =>
             {
-                transform.localScale = _startScale;
-                transform
-                    .DOScale(_endScale, _scalingDuration)
-                    .SetUpdate(true);
-            }
-            else
-            {
-                _rectTransform.localScale = _startScale;
-                _rectTransform
-                    .DOScale(_endScale, _scalingDuration)
-                    .SetUpdate(true);
-            }
+                _scaleTween = null;
+            });
+        }
+
+        private void OnDisable()
+        {
+            _scaleTween?.Kill();
+            _scaleTween = null;
         }
     }
 }

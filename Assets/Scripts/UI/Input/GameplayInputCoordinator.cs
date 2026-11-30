@@ -220,7 +220,7 @@ namespace Assets.Scripts.UI.Input
             }
             else if (current == InputContextScopeKind.Death)
             {
-                _uiInputScope.SetSelectedSafe(_deathFirstSelectable);
+                _uiInputScope.SetSelectedSafe(ResolveDefaultSelectable());
             }
         }
 
@@ -327,7 +327,9 @@ namespace Assets.Scripts.UI.Input
 
             if (current == InputContextScopeKind.Death)
             {
-                return _deathFirstSelectable;
+                return UiInputScope.IsValidSelectable(_uiInputScope.TerminalDefault)
+                    ? _uiInputScope.TerminalDefault
+                    : _deathFirstSelectable;
             }
 
             return null;

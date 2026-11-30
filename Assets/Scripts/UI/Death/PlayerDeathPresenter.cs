@@ -61,11 +61,10 @@ namespace Assets.Scripts.UI.Death
 
         public void EnableDeathScreen()
         {
-            _scoreBoardNewScoreSaver.Save(_timerPresenter.TimerValue, hasSurvived: false);
-
             SetLevelText();
 
             SetTimeText();
+            _scoreBoardNewScoreSaver.Save(_timerPresenter.TimerValue, hasSurvived: false);
 
             _pausePresenter.HideForDeath();
 
@@ -97,8 +96,8 @@ namespace Assets.Scripts.UI.Death
             string timeText = "Time Alive: " +
                 TimeConversionUtility.FormatSecondsToTimeString(_timerPresenter.TimerValue);
 
-            if (_scoreBoardBestScoreGetter.TryGetBestTime(hasSurvived: false, out uint bestTime)
-                && bestTime == _timerPresenter.TimerValue)
+            if (!_scoreBoardBestScoreGetter.TryGetBestTime(hasSurvived: false, out uint bestTime)
+                || _timerPresenter.TimerValue > bestTime)
             {
                 timeText += $" <Color=#F8D61C>(New Best!)</Color>";
             }

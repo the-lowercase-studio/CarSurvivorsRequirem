@@ -136,7 +136,7 @@ namespace Assets.Scripts.UI.HUD
 
         public void Hide()
         {
-            KillPunchTween();
+            KillTextTweens();
 
             if (_hasOriginalGamma)
             {
@@ -148,6 +148,7 @@ namespace Assets.Scripts.UI.HUD
                 .SetEase(Ease.InBack)
                 .OnComplete(() =>
                 {
+                    _activeTween = null;
                     _swarmText.gameObject.SetActive(false);
                     _visual.SetActive(false);
                 });

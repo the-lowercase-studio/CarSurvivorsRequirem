@@ -4,12 +4,14 @@ using Assets.Scripts.Input;
 using Assets.Scripts.Player;
 using Assets.Scripts.ScoreBoard;
 using Assets.Scripts.UI.HUD;
+using Assets.Scripts.UI.Input;
 using Assets.Scripts.UI.Pause;
 using Assets.Scripts.UI.Skills;
 using Assets.Scripts.Utils;
 using Reflex.Attributes;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Assets.Scripts.UI.EndOfRun
 {
@@ -29,16 +31,19 @@ namespace Assets.Scripts.UI.EndOfRun
         [Inject] private readonly ISkillUpgradePresenter _skillUpgradePresenter = null;
         [Inject] private readonly IInputContexts _inputContexts = null;
         [Inject] private readonly IGameTimeService _gameTimeService = null;
+        [Inject] private readonly UiInputScope _uiInputScope = null;
 
         [SerializeField] private GameObject _visual;
         [SerializeField] private TextMeshProUGUI _levelText;
         [SerializeField] private TextMeshProUGUI _timeText;
+        [Tooltip("The button selected when gamepad navigation enters the victory screen.")]
+        [SerializeField] private Selectable _defaultSelectable;
 
         private InputScopeToken _endOfRunScopeToken;
 
         private void Awake()
         {
-            if (_inputContexts == null || _gameTimeService == null)
+            if (_inputContexts == null || _gameTimeService == null || _uiInputScope == null)
             {
                 throw new InvalidOperationException($"[{nameof(DemoThankYouPresenter)}] Required input or game time dependencies were not injected on '{name}'.");
             }
@@ -58,11 +63,21 @@ namespace Assets.Scripts.UI.EndOfRun
                 throw new InvalidOperationException($"[{nameof(DemoThankYouPresenter)}] _timeText is unassigned on '{name}'.");
             }
 
+            if (_defaultSelectable == null)
+            {
+                throw new InvalidOperationException($"[{nameof(DemoThankYouPresenter)}] _defaultSelectable is unassigned on '{name}'.");
+            }
+
             _visual.SetActive(false);
         }
 
         private void OnDestroy()
         {
+            if (_uiInputScope != null && _uiInputScope.TerminalDefault == _defaultSelectable)
+            {
+                _uiInputScope.TerminalDefault = null;
+            }
+
             if (_endOfRunScopeToken.IsValid)
             {
                 _inputContexts?.ReleaseScope(_endOfRunScopeToken);
@@ -74,14 +89,14 @@ namespace Assets.Scripts.UI.EndOfRun
         {
             _skillUpgradePresenter?.HideForStageTransition();
 
-            _scoreBoardNewScoreSaver.Save(_timerPresenter.TimerValue, hasSurvived: true);
-
             SetLevelText();
             SetTimeText();
+            _scoreBoardNewScoreSaver.Save(_timerPresenter.TimerValue, hasSurvived: true);
 
             _pausePresenter.HideForDeath();
 
             _visual.SetActive(true);
+            _uiInputScope.TerminalDefault = _defaultSelectable;
 
             if (!_endOfRunScopeToken.IsValid)
             {
@@ -107,8 +122,8 @@ namespace Assets.Scripts.UI.EndOfRun
             string timeText = "Completion Time: " +
                 TimeConversionUtility.FormatSecondsToTimeString(_timerPresenter.TimerValue);
 
-            if (_scoreBoardBestScoreGetter.TryGetBestTime(hasSurvived: true, out uint bestTime)
-                && bestTime == _timerPresenter.TimerValue)
+            if (!_scoreBoardBestScoreGetter.TryGetBestTime(hasSurvived: true, out uint bestTime)
+                || _timerPresenter.TimerValue < bestTime)
             {
                 timeText += " <Color=#F8D61C>(New Best!)</Color>";
             }
