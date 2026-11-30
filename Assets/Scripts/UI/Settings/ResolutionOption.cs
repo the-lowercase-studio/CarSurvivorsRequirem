@@ -13,10 +13,7 @@ namespace Assets.Scripts.UI.Settings
 
         [SerializeField] private TMP_Dropdown _resolutionDropdown;
 
-        private void Awake()
-        {
-            SetDropdownOptions();
-        }
+        private IReadOnlyList<SerializableResolution> _availableResolutions;
 
         private void OnEnable()
         {
@@ -31,34 +28,20 @@ namespace Assets.Scripts.UI.Settings
 
         public void LoadComponent()
         {
-            SerializableResolution current = _resolutionSetting.GetValueOrStoredDefault();
-            int targetIndex = 0;
-            int index = 0;
-            foreach (SerializableResolution res in ScreenSerializableResolutionHelper.GetAvailableResolutions())
-            {
-                if (res.Equals(current))
-                {
-                    targetIndex = index;
-                    break;
-                }
-                index++;
-            }
+            _availableResolutions = ScreenSerializableResolutionHelper.GetAvailableResolutions();
+            SetDropdownOptions();
 
-            _resolutionDropdown.SetValueWithoutNotify(targetIndex);
+            SerializableResolution current = _resolutionSetting.GetValueOrStoredDefault();
+            int targetIndex = ScreenSerializableResolutionHelper.FindResolutionIndex(_availableResolutions, current);
+            _resolutionDropdown.SetValueWithoutNotify(Mathf.Max(0, targetIndex));
         }
 
         public void PerformValueChange(int value)
         {
-            int index = 0;
-            foreach (SerializableResolution res in ScreenSerializableResolutionHelper.GetAvailableResolutions())
+            if (value >= 0 && value < _availableResolutions.Count)
             {
-                if (index == value)
-                {
-                    _resolutionSetting.SaveValue(res);
-                    _resolutionSetting.Load();
-                    return;
-                }
-                index++;
+                _resolutionSetting.SaveValue(_availableResolutions[value]);
+                _resolutionSetting.Load();
             }
         }
 
@@ -67,7 +50,7 @@ namespace Assets.Scripts.UI.Settings
             _resolutionDropdown.ClearOptions();
 
             List<string> options = new List<string>();
-            foreach (SerializableResolution r in ScreenSerializableResolutionHelper.GetAvailableResolutions())
+            foreach (SerializableResolution r in _availableResolutions)
             {
                 options.Add($"{r.Width} x {r.Height}");
             }

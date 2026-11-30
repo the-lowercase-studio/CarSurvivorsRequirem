@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Constants;
+using Assets.Scripts.PowerUps.Freeze;
 using UnityEngine;
 using UnityEngine.Pool;
 
@@ -22,6 +23,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Projectiles
 
         private readonly List<MortarShellProjectile> _activeShells = new List<MortarShellProjectile>();
         private IObjectPool<MortarShellProjectile> _pool;
+        private ITimeFreezeState _timeFreezeState;
 
         private void Awake()
         {
@@ -39,6 +41,11 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Projectiles
         private void OnDestroy()
         {
             ReturnAll();
+        }
+
+        internal void SetTimeFreezeState(ITimeFreezeState timeFreezeState)
+        {
+            _timeFreezeState = timeFreezeState;
         }
 
         public MortarShellProjectile Get()
@@ -68,7 +75,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Projectiles
         private MortarShellProjectile CreateShell()
         {
             MortarShellProjectile instance = Instantiate(_shellPrefab, transform);
-            instance.SetPool(_pool);
+            instance.SetPool(_pool, _timeFreezeState);
             instance.gameObject.SetActive(false);
             return instance;
         }

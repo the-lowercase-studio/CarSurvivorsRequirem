@@ -106,3 +106,4 @@ Thumbs.db
 # Local user-only pre-commit visual evidence screenshots
 /.user-docs/evidences/*
 !/.user-docs/evidences/.gitkeep
+Assets/Data/AppStorage.Editor.json

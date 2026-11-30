@@ -104,7 +104,7 @@ namespace Assets.Scripts.Editor.Tests
         }
 
         [Test]
-        public void OnEnable_ValidWorldGrid_ComputesInitialWorldFlowFieldTargetingCenterCell()
+        public void OnEnable_ValidWorldGrid_InitializesTerrainBeforePlayerFlowField()
         {
             // Arrange — 5x5 world grid with cellSize 2 covers [0..10] x [0..10]
             CreateBoxCollider("WorldGround", new Vector3(5f, -0.5f, 5f), new Vector3(14f, 1f, 14f), "Ground");
@@ -122,10 +122,10 @@ namespace Assets.Scripts.Editor.Tests
 
             // Assert
             Grid world = harness.GridManager.WorldGrid;
-            Assert.AreSame(world.Cells[2, 2], harness.GridManager.DestinationCell);
-            Assert.AreEqual((ushort)0, world.Cells[2, 2].BestCost);
-            Assert.AreEqual((ushort)4, world.Cells[0, 0].BestCost);
-            Assert.AreSame(GridDirection.NorthEast, world.Cells[0, 0].BestDirection);
+            Assert.IsTrue(CellStatusDescriber.IsWalkable(world.Cells[0, 0]));
+            Assert.IsNull(harness.GridManager.DestinationCell);
+            Assert.AreEqual(ushort.MaxValue, world.Cells[0, 0].BestCost);
+            Assert.AreSame(GridDirection.None, world.Cells[0, 0].BestDirection);
         }
 
         [Test]

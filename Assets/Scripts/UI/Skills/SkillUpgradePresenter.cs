@@ -1,5 +1,6 @@
 using Assets.Scripts.Audio;
 using Assets.Scripts.Common.EventArgs;
+using Assets.Scripts.GameFlow;
 using Assets.Scripts.Input;
 using Assets.Scripts.LevelSystem;
 using Assets.Scripts.Player;
@@ -13,6 +14,7 @@ using Assets.Scripts.UI.Level;
 using Assets.Scripts.UI.Constants;
 using Reflex.Attributes;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -25,6 +27,7 @@ namespace Assets.Scripts.UI.Skills
         bool IsAutoUpgradeEnabled { get; set; }
         void AutoResolvePendingUpgrades();
         void HideForStageTransition();
+        void CapturePendingRewardsForTier();
     }
 
     public class SkillUpgradePresenter : MonoBehaviour, ISkillUpgradePresenter
@@ -37,6 +40,7 @@ namespace Assets.Scripts.UI.Skills
         [Inject] private readonly IInputCommands _inputCommands = null;
         [Inject] private readonly IInputContexts _inputContexts = null;
         [Inject] private readonly IInputPromptProvider _promptProvider = null;
+        [Inject] private readonly IRunSkillRewardCarryover _rewardCarryover = null;
 
         [Header("Upgrade Skill")]
         [SerializeField] private GameObject _upgradeSkillSection;
@@ -68,6 +72,11 @@ namespace Assets.Scripts.UI.Skills
         private IReadOnlyList<ISkillBase> _currentSkillChoices;
         private InputScopeToken _rewardScopeToken;
         private bool _isInitialized;
+        private bool _hasStageTransitionStarted;
+        private bool _isAutoResolving;
+        private SkillUpgradeRequest? _activeRequest;
+        private SkillRewardCarryover _rewardsToRestore;
+        private ILevelController _levelController;
 
         private void Awake()
         {
@@ -99,9 +108,18 @@ namespace Assets.Scripts.UI.Skills
 
         private void Start()
         {
+            _levelController = _playerManager.LevelController;
+            _levelController.OnLvlUp += HandleLevelEarned;
+            _skillUpgradeFlow.SetVisibleLevel(_levelController.LevelData.Lvl);
             _collectibleDropNotifier.OnSkillUpgradeCollectibleCollected += HandleCrateRewardRequest;
-            _playerLevelPresenter.OnExpSliderVisualEndValueReached += HandleLevelRewardRequest;
+            _playerLevelPresenter.OnExpSliderVisualEndValueReached += HandleLevelVisualReached;
             _skillUpgradeFlow.OnRequestQueued += HandleRequestQueued;
+
+            _rewardsToRestore = _rewardCarryover.TakePendingSkillRewards();
+            if (_rewardsToRestore != null)
+            {
+                StartCoroutine(RestoreRewardsAfterSceneInitialization());
+            }
         }
 
         private void OnDisable()
@@ -127,7 +145,11 @@ namespace Assets.Scripts.UI.Skills
             }
 
             _collectibleDropNotifier.OnSkillUpgradeCollectibleCollected -= HandleCrateRewardRequest;
-            _playerLevelPresenter.OnExpSliderVisualEndValueReached -= HandleLevelRewardRequest;
+            if (_levelController != null)
+            {
+                _levelController.OnLvlUp -= HandleLevelEarned;
+            }
+            _playerLevelPresenter.OnExpSliderVisualEndValueReached -= HandleLevelVisualReached;
             _skillUpgradeFlow.OnRequestQueued -= HandleRequestQueued;
 
             ReleaseRewardScope();
@@ -137,28 +159,62 @@ namespace Assets.Scripts.UI.Skills
 
         public void AutoResolvePendingUpgrades()
         {
-            HideForStageTransition();
-
-            while (_skillUpgradeFlow.TryGetNextRequest(_playerManager.SkillsRegistry, out SkillUpgradeRequest request))
+            if (_hasStageTransitionStarted || _isAutoResolving || _rewardsToRestore != null)
             {
-                if (request.RequestType == SkillUpgradeRequestType.NewSkillChoice)
+                return;
+            }
+
+            _isAutoResolving = true;
+            try
+            {
+                HideRewardSection();
+                ISkillsRegistry registry = _playerManager.SkillsRegistry;
+                if (_activeRequest is SkillUpgradeRequest activeRequest)
                 {
-                    if (request.SkillChoices != null && request.SkillChoices.Count > 0)
-                    {
-                        _playerManager.SkillsRegistry.InitializeSkill(request.SkillChoices[0]);
-                    }
+                    _activeRequest = null;
+                    ApplyFirstChoice(registry, activeRequest);
                 }
-                else if (request.RequestType == SkillUpgradeRequestType.UpgradeSkill)
+
+                while (_skillUpgradeFlow.TryGetNextRequest(registry, out SkillUpgradeRequest request))
                 {
-                    if (request.UpgradeOptions != null && request.UpgradeOptions.Count > 0)
-                    {
-                        request.UpgradeOptions[0].Apply();
-                    }
+                    ApplyFirstChoice(registry, request);
                 }
+            }
+            finally
+            {
+                _isAutoResolving = false;
             }
         }
 
         public void HideForStageTransition()
+        {
+            _hasStageTransitionStarted = true;
+            HideRewardSection();
+        }
+
+        public void CapturePendingRewardsForTier()
+        {
+            if (_rewardsToRestore != null)
+            {
+                RestorePendingRewards();
+            }
+
+            _rewardCarryover.StorePendingSkillRewards(_skillUpgradeFlow.CapturePendingRewards(_activeRequest));
+        }
+
+        private static void ApplyFirstChoice(ISkillsRegistry registry, SkillUpgradeRequest request)
+        {
+            if (request.RequestType == SkillUpgradeRequestType.NewSkillChoice)
+            {
+                registry.InitializeSkill(request.SkillChoices[0]);
+            }
+            else if (request.UpgradeOptions.Count > 0)
+            {
+                request.UpgradeOptions[0].Apply();
+            }
+        }
+
+        private void HideRewardSection()
         {
             if (_newSkillSection != null)
             {
@@ -177,6 +233,23 @@ namespace Assets.Scripts.UI.Skills
             ReleaseRewardScope();
         }
 
+        private IEnumerator RestoreRewardsAfterSceneInitialization()
+        {
+            // The registry restores its skills during Start. Rebind offers after that work.
+            yield return null;
+            if (_rewardsToRestore != null)
+            {
+                RestorePendingRewards();
+                TryShowQueuedRewardSection();
+            }
+        }
+
+        private void RestorePendingRewards()
+        {
+            _activeRequest = _skillUpgradeFlow.RestorePendingRewards(_playerManager.SkillsRegistry, _rewardsToRestore);
+            _rewardsToRestore = null;
+        }
+
         private void HandleRequestQueued(object sender, System.EventArgs e)
         {
             TryShowQueuedRewardSection();
@@ -187,21 +260,24 @@ namespace Assets.Scripts.UI.Skills
             _skillUpgradeFlow.QueueRandomSkillUpgradeRequest(_playerManager.SkillsRegistry);
         }
 
-        private void HandleLevelRewardRequest(object sender, ValueEventArgs<LevelData> e)
+        private void HandleLevelEarned(object sender, ValueEventArgs<LevelData> e)
         {
-            bool isNewSkillQueued = ShouldQueueNewSkillReward(e.Value.Lvl)
-                && _skillUpgradeFlow.QueueRandomNewSkillRequest(_playerManager.SkillsRegistry);
+            _skillUpgradeFlow.QueueLevelReward(_playerManager.SkillsRegistry, e.Value.Lvl, ShouldQueueNewSkillReward(e.Value.Lvl));
+        }
 
-            if (!isNewSkillQueued)
-            {
-                _skillUpgradeFlow.QueueRandomSkillUpgradeRequest(_playerManager.SkillsRegistry);
-            }
-
+        private void HandleLevelVisualReached(object sender, ValueEventArgs<LevelData> e)
+        {
+            _skillUpgradeFlow.SetVisibleLevel(e.Value.Lvl);
             TryShowQueuedRewardSection();
         }
 
         private void TryShowQueuedRewardSection()
         {
+            if (_hasStageTransitionStarted || _isAutoResolving || _rewardsToRestore != null)
+            {
+                return;
+            }
+
             if (IsAutoUpgradeEnabled)
             {
                 AutoResolvePendingUpgrades();
@@ -232,10 +308,11 @@ namespace Assets.Scripts.UI.Skills
                 return;
             }
 
-            _skillsVisualPresenter.HideAll();
-
-            if (_skillUpgradeFlow.TryGetNextRequest(_playerManager.SkillsRegistry, out SkillUpgradeRequest request))
+            if (_activeRequest is SkillUpgradeRequest request
+                || _skillUpgradeFlow.TryGetNextRequest(_playerManager.SkillsRegistry, out request))
             {
+                _skillsVisualPresenter.HideAll();
+                _activeRequest = request;
                 _newSkillSection.SetActive(false);
                 _upgradeSkillSection.SetActive(false);
 
@@ -253,24 +330,19 @@ namespace Assets.Scripts.UI.Skills
                     _audioClipPlayer.Play("Show");
                 }
             }
+            else if (_newSkillSection.activeSelf || _upgradeSkillSection.activeSelf)
+            {
+                HideRewardSection();
+            }
             else
             {
-                _newSkillSection.SetActive(false);
-                _upgradeSkillSection.SetActive(false);
                 _isShowingAnySection = false;
-                ReleaseRewardScope();
             }
         }
 
         private void ShowNewSkillChoiceSection(IReadOnlyList<ISkillBase> choices)
         {
             _currentSkillChoices = choices;
-
-            if (choices == null || choices.Count == 0)
-            {
-                HandleUpgradeableOrInitializableSkillsShowing();
-                return;
-            }
 
             _skillsVisualPresenter.SetContext(SkillVisualContext.NewSkillUnlocked);
 
@@ -443,13 +515,14 @@ namespace Assets.Scripts.UI.Skills
 
         private void HandleSkillUpgradeOptionSelected(SkillUpgradeOption option)
         {
-            if (_lastHandledInputFrame == Time.frameCount)
+            if (_lastHandledInputFrame == Time.frameCount || !_upgradeSkillSection.activeSelf || !_activeRequest.HasValue)
             {
                 return;
             }
 
             _lastHandledInputFrame = Time.frameCount;
             _inputContexts.ConsumeActiveControlsUntilRelease();
+            _activeRequest = null;
             option.Apply();
             HandleUpgradeableOrInitializableSkillsShowing();
             if (_audioClipPlayer != null)
@@ -475,6 +548,7 @@ namespace Assets.Scripts.UI.Skills
 
             ISkillBase chosenSkill = _currentSkillChoices[choiceIndex];
             _currentSkillChoices = null;
+            _activeRequest = null;
 
             _playerManager.SkillsRegistry.InitializeSkill(chosenSkill);
 

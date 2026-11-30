@@ -56,7 +56,7 @@ namespace Assets.Scripts.Skills.PlayerSkills.LandmineTrap
 
         public bool AdvanceSpawnTimer(float deltaTime)
         {
-            if (!_isInitialized || !isActiveAndEnabled || deltaTime <= 0f)
+            if (!_isInitialized || !isActiveAndEnabled || deltaTime <= 0f || !float.IsFinite(deltaTime))
             {
                 return false;
             }
@@ -73,7 +73,7 @@ namespace Assets.Scripts.Skills.PlayerSkills.LandmineTrap
                 return false;
             }
 
-            _elapsed = 0f;
+            _elapsed = _isInitialSpawnPending ? 0f : _elapsed % cooldown;
             _isInitialSpawnPending = false;
             SpawnLandmine();
             return true;

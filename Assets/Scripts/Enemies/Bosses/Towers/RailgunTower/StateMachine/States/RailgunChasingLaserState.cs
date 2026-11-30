@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Assets.Scripts.Enemies.Bosses.Towers.RailgunTower.Constants;
 using Assets.Scripts.LayerMasks;
@@ -26,7 +27,8 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.RailgunTower.StateMachine.States
         private float _tickDamage;
         private float _lockOnTimer;
         private float _chaseElapsed;
-        private float _tickTimer;
+        private double _nextTickIndex;
+        private bool _isActive;
         private bool _isTransitioningToCooldown;
         private bool _isHoldingOnPlayerCenter;
 
@@ -38,6 +40,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.RailgunTower.StateMachine.States
         public void Enter()
         {
             _tickHitTargets.Clear();
+            _isActive = true;
             _isTransitioningToCooldown = false;
             _isHoldingOnPlayerCenter = false;
             _phase = Phase.LockOn;
@@ -54,7 +57,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.RailgunTower.StateMachine.States
                 : _boss.Config.Attack2TickDamage;
             _lockOnTimer = _boss.Config.Attack2LockOnDelay;
             _chaseElapsed = 0f;
-            _tickTimer = 0f;
+            _nextTickIndex = 0;
 
             _chaseCenter = ClampToArena(GetPlayerXZ(), Mathf.Max(1f, _boss.Config.ArenaRadius - _radius * 0.5f));
 
@@ -67,6 +70,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.RailgunTower.StateMachine.States
 
         public void Exit()
         {
+            _isActive = false;
             if (_boss.ChaseBeamLine != null)
             {
                 _boss.ChaseBeamLine.enabled = false;
@@ -84,18 +88,26 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.RailgunTower.StateMachine.States
 
         public void Update()
         {
+            float deltaTime = Time.deltaTime;
+            if (deltaTime <= 0f)
+            {
+                return;
+            }
+
             if (_phase == Phase.LockOn)
             {
-                _lockOnTimer -= Time.deltaTime;
+                _lockOnTimer -= deltaTime;
                 _boss.SnapTurretAim(_chaseCenter);
                 if (_lockOnTimer <= 0f)
                 {
                     BeginChase();
+                    ApplyDueTick();
                 }
                 return;
             }
 
-            _chaseElapsed += Time.deltaTime;
+            float chaseStep = Mathf.Min(deltaTime, Mathf.Max(0f, _chaseDuration - _chaseElapsed));
+            _chaseElapsed = Mathf.Min(_chaseElapsed + deltaTime, _chaseDuration);
 
             Vector3 playerXZ = GetPlayerXZ();
             if (_isHoldingOnPlayerCenter && !IsPlayerInsideChaseCircle())
@@ -108,7 +120,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.RailgunTower.StateMachine.States
                 float speedRatio = _boss.IsEnraged ? _boss.Config.Attack2EnrageSpeedRatio : _boss.Config.Attack2NormalSpeedRatio;
                 float chaseSpeed = _boss.PlayerMaxForwardSpeed * speedRatio;
 
-                _chaseCenter = Vector3.MoveTowards(_chaseCenter, playerXZ, chaseSpeed * Time.deltaTime);
+                _chaseCenter = Vector3.MoveTowards(_chaseCenter, playerXZ, chaseSpeed * chaseStep);
                 _chaseCenter = ClampToArena(_chaseCenter, _boss.Config.ArenaRadius);
 
                 if ((playerXZ - _chaseCenter).sqrMagnitude <= RailgunTowerConstants.CHASE_CENTER_HOLD_DISTANCE_SQR)
@@ -122,14 +134,9 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.RailgunTower.StateMachine.States
             _boss.SnapTurretAim(_chaseCenter);
             UpdateChaseBeamLine();
 
-            _tickTimer -= Time.deltaTime;
-            if (_tickTimer <= 0f)
-            {
-                _tickTimer = _tickInterval;
-                ApplyTickDamage();
-            }
+            ApplyDueTick();
 
-            if (_chaseElapsed >= _chaseDuration)
+            if (_isActive && _chaseElapsed >= _chaseDuration)
             {
                 _isTransitioningToCooldown = true;
                 _boss.ChaseBeamLine.enabled = false;
@@ -146,7 +153,6 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.RailgunTower.StateMachine.States
         {
             _phase = Phase.Chasing;
             _chaseElapsed = 0f;
-            _tickTimer = 0f;
             _isHoldingOnPlayerCenter = false;
 
             _boss.ChaseBeamLine.enabled = true;
@@ -159,6 +165,28 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.RailgunTower.StateMachine.States
         {
             _boss.ChaseBeamLine.SetPosition(0, _boss.MuzzlePosition);
             _boss.ChaseBeamLine.SetPosition(1, _chaseCenter + Vector3.up * RailgunTowerConstants.BEAM_GROUND_Y_OFFSET);
+        }
+
+        private void ApplyDueTick()
+        {
+            // A nonpositive interval has no cadence; retain only the initial tick.
+            bool hasPeriodicTicks = float.IsFinite(_tickInterval) && _tickInterval > 0f;
+            if (!_isActive || (_nextTickIndex > 0 && (!hasPeriodicTicks || (float)(_nextTickIndex * _tickInterval) > _chaseElapsed)))
+            {
+                return;
+            }
+
+            _nextTickIndex++;
+            if (hasPeriodicTicks)
+            {
+                _nextTickIndex = Math.Max(_nextTickIndex, Math.Floor((double)_chaseElapsed / _tickInterval) + 1);
+                if ((float)(_nextTickIndex * _tickInterval) <= _chaseElapsed)
+                {
+                    _nextTickIndex++;
+                }
+            }
+
+            ApplyTickDamage();
         }
 
         private void ApplyTickDamage()

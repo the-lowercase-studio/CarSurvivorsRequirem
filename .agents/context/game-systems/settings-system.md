@@ -41,7 +41,7 @@ The Settings system is not responsible for owning UI layout, audio mixer impleme
 - Core components:
   - Assets/Scripts/Settings/ISetting.cs (`ISetting<TSelf, TRepresentedBy>`) combines the storage value contract from Assets/Scripts/Storage/IAppStorageValue.cs with `ISettingLoader.Load`.
   - Assets/Scripts/Settings/ISettingLoader.cs (`ISettingLoader`) allows Assets/Scripts/Settings/UserSettingsLoader.cs to apply all bound settings without knowing their concrete value types.
-  - Assets/Scripts/Settings/UserSettingsLoader.cs receives `IEnumerable<ISettingLoader>` and calls `Load` for each setting in `Awake`.
+  - UserSettingsLoader applies injected loaders in Awake for non-audio settings and in Start for AudioVolumeSetting. Unity documents Start or a later event for AudioMixer.SetFloat. [Unity 6.4 scripting reference](https://docs.unity3d.com/6000.4/Documentation/ScriptReference/Audio.AudioMixer.SetFloat.html)
   - Assets/Scripts/Settings/AudioVolumeSetting.cs stores `"Volume"` as a `float` mixer value and applies it through `IAudioMixersManager.SetMixerVolume`.
   - Assets/Scripts/Settings/GraphicSetting.cs stores `"GraphicsQuality"` as a quality-name string and applies it with `QualitySettings.SetQualityLevel`.
   - Assets/Scripts/Settings/FullScreenSetting.cs stores `"FullScreenMode"` as a Unity `FullScreenMode` and applies it to `Screen.fullScreenMode`.
@@ -56,10 +56,9 @@ The Settings system is not responsible for owning UI layout, audio mixer impleme
   - Assets/Scripts/UI/Settings/IOptionComponent.cs (`IOptionComponent<T>`) is the UI-side option contract with `LoadComponent` and `PerformValueChange`.
 - Runtime flow:
   - Assets/Scripts/ReflexDI/MainMenuInstaller.cs registers each concrete setting as scoped under its concrete type, typed `ISetting<...>` contract, and `ISettingLoader`.
-  - Assets/Scripts/Settings/UserSettingsLoader.cs's `Awake` applies every bound `ISettingLoader`, so menu startup pushes stored/default settings into Unity systems and gameplay service toggles.
   - When a settings panel option enables, its UI component loads the stored/default value into its control without notifying where supported, then subscribes to value-change events.
   - When the player changes a setting, the option component saves the typed value through `SaveValue`, then calls `Load` to apply it immediately.
-  - Assets/Scripts/Settings/Resolution/ResolutionSetting.cs's `Load` reads the fullscreen setting's stored/default value when applying a resolution, so resolution changes preserve the current fullscreen preference.
+  - ResolutionSetting.Load rebuilds the current mode catalog and matches the saved width and height, falling back to the first available mode. It skips application when the catalog is empty and uses the stored fullscreen preference when calling Screen.SetResolution.
 
 ## Rules and Invariants
 
@@ -70,7 +69,6 @@ The Settings system is not responsible for owning UI layout, audio mixer impleme
   - Keep settings dependencies explicit through Reflex. Do not replace `IAudioMixersManager` or `IEnableDisableFunctionalityTrigger<DamageNumbersSpawner>` with scene searches or singleton access.
   - Preserve Assets/Scripts/Settings/Resolution/ResolutionSetting.cs dependency on `ISetting<FullScreenSetting, FullScreenMode>` so resolution application uses the stored fullscreen mode.
 - Ordering or sequencing guarantees:
-  - Assets/Scripts/Settings/UserSettingsLoader.cs's `Awake` loads every setting available from the active Reflex container.
   - UI option components load their current value before subscribing to value-change callbacks in `OnEnable`.
   - UI option components unsubscribe from Unity UI callbacks in `OnDisable`.
   - Value changes persist before application: option components call `SaveValue` before `Load`.
@@ -122,8 +120,8 @@ The Settings system is not responsible for owning UI layout, audio mixer impleme
   - Assets/Scripts/Storage/AppStorage.cs caches values statically and does not support external file changes after its static load.
   - Assets/Scripts/Settings/GraphicSetting.cs's `Load` throws when the stored/default quality name is not present in `QualitySettings.names`.
   - Assets/Scripts/UI/Settings/GraphicOption.cs hard-codes Low, Medium, High, and Ultra, rebuilds dropdown options from that map in Awake, and still requires stored/default names to exist in the map and Unity quality settings.
-  - Assets/Scripts/UI/Settings/ResolutionOption.cs's LoadComponent can set -1 if the stored/default resolution is not in the current available-resolution list, while Assets/Scripts/Settings/Resolution/ResolutionSetting.cs's Load has its own fallback path.
-  - Assets/Scripts/Settings/Resolution/ScreenSerializableResolutionHelper.cs caches available resolutions for the process lifetime.
+  - ResolutionOption.LoadComponent rebuilds options from the latest catalog and selects the matching dimensions or index zero without invoking a change. The handler checks that the chosen index is in range before saving and applying.
+  - ScreenSerializableResolutionHelper scans reported modes in reverse, keeps one per width and height, and prefers the current refresh rate where available or the highest reported rate for that pair. With no reported modes, it uses valid current display dimensions if available. Verify actual resolution and refresh behavior in a target build. [Unity 6.4 Screen.SetResolution reference](https://docs.unity3d.com/6000.4/Documentation/ScriptReference/Screen.SetResolution.html)
 - Open design questions:
   - Should setting storage keys move to domain constants with migration safeguards?
   - Should settings load failures log diagnostics for corrupt or incompatible `AppStorage.json` values?

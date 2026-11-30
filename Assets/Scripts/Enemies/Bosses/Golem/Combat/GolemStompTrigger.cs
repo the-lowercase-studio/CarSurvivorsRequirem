@@ -9,7 +9,7 @@ namespace Assets.Scripts.Enemies.Bosses.Golem.Combat
     {
         [SerializeField] private Collider _stompCollider;
 
-        private readonly HashSet<Collider> _overlappingPlayers = new HashSet<Collider>();
+        private readonly HashSet<IDamageable> _damagedOwners = new();
 
         public Collider StompCollider
         {
@@ -23,7 +23,7 @@ namespace Assets.Scripts.Enemies.Bosses.Golem.Combat
         {
             get
             {
-                return _overlappingPlayers.Count > 0;
+                return QueryOverlaps().Length > 0;
             }
         }
 
@@ -31,7 +31,7 @@ namespace Assets.Scripts.Enemies.Bosses.Golem.Combat
         {
             get
             {
-                return _overlappingPlayers;
+                return QueryOverlaps();
             }
         }
 
@@ -40,53 +40,47 @@ namespace Assets.Scripts.Enemies.Bosses.Golem.Combat
             _stompCollider.isTrigger = true;
         }
 
-        private void OnTriggerEnter(Collider other)
-        {
-            if ((1 << other.gameObject.layer & EntityLayers.PlayerAndAllies) != 0)
-            {
-                _overlappingPlayers.Add(other);
-            }
-        }
-
-        private void OnTriggerExit(Collider other)
-        {
-            if ((1 << other.gameObject.layer & EntityLayers.PlayerAndAllies) != 0)
-            {
-                _overlappingPlayers.Remove(other);
-            }
-        }
-
         public void ApplyStompDamage(float damage)
         {
-            _overlappingPlayers.RemoveWhere(col => col == null);
-
-            if (_overlappingPlayers.Count > 0)
+            Collider[] hits = QueryOverlaps();
+            try
             {
-                foreach (Collider playerCollider in _overlappingPlayers)
+                foreach (Collider hit in hits)
                 {
-                    if (playerCollider != null)
+                    if (EntityManipulationHelper.TryGetDamageable(hit, out IDamageable damageable) &&
+                        _damagedOwners.Add(damageable))
                     {
-                        EntityManipulationHelper.Damage(playerCollider, damage);
+                        EntityManipulationHelper.Damage(damageable, damage, hit.bounds.center);
                     }
                 }
-                return;
             }
-
-            Collider[] hits = Physics.OverlapBox(
-                _stompCollider.bounds.center,
-                _stompCollider.bounds.extents,
-                Quaternion.identity,
-                EntityLayers.PlayerAndAllies,
-                QueryTriggerInteraction.Collide
-            );
-
-            foreach (Collider hit in hits)
+            finally
             {
-                if (hit != null)
-                {
-                    EntityManipulationHelper.Damage(hit, damage);
-                }
+                _damagedOwners.Clear();
             }
+        }
+
+        private Collider[] QueryOverlaps()
+        {
+            if (!_stompCollider.enabled || !_stompCollider.gameObject.activeInHierarchy)
+            {
+                return System.Array.Empty<Collider>();
+            }
+
+            Physics.SyncTransforms();
+
+            if (_stompCollider is BoxCollider box)
+            {
+                Transform boxTransform = box.transform;
+                Vector3 scale = boxTransform.lossyScale;
+                Vector3 extents = Vector3.Scale(box.size, new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z))) * 0.5f;
+                return Physics.OverlapBox(boxTransform.TransformPoint(box.center), extents, boxTransform.rotation,
+                    EntityLayers.PlayerAndAllies, QueryTriggerInteraction.Collide);
+            }
+
+            Bounds bounds = _stompCollider.bounds;
+            return Physics.OverlapBox(bounds.center, bounds.extents, Quaternion.identity,
+                EntityLayers.PlayerAndAllies, QueryTriggerInteraction.Collide);
         }
     }
 }

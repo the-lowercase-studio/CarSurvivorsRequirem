@@ -511,7 +511,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.RailgunTower
                         if (Mathf.Abs(localPoint.x) <= localHalf.x + padX &&
                             Mathf.Abs(localPoint.z) <= localHalf.z + padZ)
                         {
-                            cell.Cost = byte.MaxValue;
+                            BlockFootprintCell(cell);
                         }
                     }
                 }

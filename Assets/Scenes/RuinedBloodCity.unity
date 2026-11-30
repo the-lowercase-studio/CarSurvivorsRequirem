@@ -8544,6 +8544,7 @@ MonoBehaviour:
   _visual: {fileID: 1274671065}
   _levelText: {fileID: 307302364}
   _timeText: {fileID: 1246415966}
+  _defaultSelectable: {fileID: 272056292}
 --- !u!224 &1549898918
 RectTransform:
   m_ObjectHideFlags: 0
@@ -10131,7 +10132,7 @@ MonoBehaviour:
   _nukePrefab: {fileID: 0}
   _freezeTimerPrefab: {fileID: 0}
   _bubbleShieldPrefab: {fileID: 0}
-  _armorPrefab: {fileID: 0}
+  _armorPrefab: {fileID: 1571414545609278031, guid: f49960f50bcc4a89b4ab2ffbfcc1bc8e, type: 3}
   _fireTailsPrefab: {fileID: 3856397427642114118, guid: 2637582a6a72cf24c9a2b5751f667938, type: 3}
   _skillCratePrefab: {fileID: 0}
 --- !u!1 &1864100562

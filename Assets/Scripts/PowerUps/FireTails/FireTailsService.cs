@@ -25,10 +25,44 @@ namespace Assets.Scripts.PowerUps.FireTails
 
     public class FireTailsService : MonoBehaviour, IFireTailsService
     {
-        private struct FireHazardNode
+        private readonly struct FireHazardNode
         {
-            public Vector3 Position;
-            public float ExpireCombatTime;
+            public Vector3 Position { get; }
+            public double ExpireCombatTime { get; }
+
+            public FireHazardNode(Vector3 position, double expireCombatTime)
+            {
+                Position = position;
+                ExpireCombatTime = expireCombatTime;
+            }
+        }
+
+        private readonly struct TireTrack
+        {
+            public Vector3 Candidate { get; }
+            public double SampleTime { get; }
+            public float SpacingRemainder { get; }
+            public bool HasSample { get; }
+
+            public TireTrack(Vector3 candidate, double sampleTime, float spacingRemainder)
+            {
+                Candidate = candidate;
+                SampleTime = sampleTime;
+                SpacingRemainder = spacingRemainder;
+                HasSample = true;
+            }
+        }
+
+        private readonly struct BurnSchedule
+        {
+            public double NextTickTime { get; }
+            public int LastObservedScan { get; }
+
+            public BurnSchedule(double nextTickTime, int lastObservedScan)
+            {
+                NextTickTime = nextTickTime;
+                LastObservedScan = lastObservedScan;
+            }
         }
 
         [Inject] private readonly ICollectibleDropNotifier _collectibleDropNotifier = null;
@@ -44,18 +78,21 @@ namespace Assets.Scripts.PowerUps.FireTails
         private readonly PowerUpTimer _timer = new PowerUpTimer();
         private readonly FireHazardNode[] _hazardNodes = new FireHazardNode[FireTailsConstants.MAX_HAZARD_NODES];
         private int _activeHazardNodeCount;
-        private readonly Vector3[] _lastSpawnPositions = new Vector3[FireTailsConstants.REAR_TIRE_TRACK_COUNT];
-        private readonly bool[] _hasTrackContinuity = new bool[FireTailsConstants.REAR_TIRE_TRACK_COUNT];
+        private readonly TireTrack[] _tireTracks = new TireTrack[FireTailsConstants.REAR_TIRE_TRACK_COUNT];
+        private readonly Vector3[] _segmentGroundPoints = new Vector3[FireTailsConstants.MAX_TRACK_PROBES_PER_STEP];
         private readonly Collider[] _overlapBuffer = new Collider[FireTailsConstants.OVERLAP_COLLIDER_BUFFER_SIZE];
         private readonly HashSet<IDamageable> _touchedDamageablesThisScan = new HashSet<IDamageable>();
         private readonly Dictionary<IDamageable, Vector3> _hitPositionByTargetThisScan = new Dictionary<IDamageable, Vector3>(FireTailsConstants.TARGET_TRACKING_INITIAL_CAPACITY);
-        private readonly Dictionary<IDamageable, float> _nextBurnTickTimeByTarget = new Dictionary<IDamageable, float>(FireTailsConstants.TARGET_TRACKING_INITIAL_CAPACITY);
+        private readonly Dictionary<IDamageable, BurnSchedule> _burnSchedules = new Dictionary<IDamageable, BurnSchedule>(FireTailsConstants.TARGET_TRACKING_INITIAL_CAPACITY);
         private readonly List<IDamageable> _staleTargetsScratch = new List<IDamageable>(FireTailsConstants.TARGET_TRACKING_INITIAL_CAPACITY);
         private readonly HashSet<IMovementController> _slowedMoversThisScan = new HashSet<IMovementController>();
         private readonly List<IMovementController> _slowedMoversPreviousScan = new List<IMovementController>(FireTailsConstants.TARGET_TRACKING_INITIAL_CAPACITY);
-        private float _combatClock;
-        private float _nextOverlapScanCombatTime;
+        private double _combatClock;
+        private double _nextOverlapScanCombatTime;
+        private int _combatLifetime;
+        private int _scanIndex;
         private bool _wasDriftingWithFireTails;
+        private bool _hasStarted;
 
         public bool IsActive
         {
@@ -89,21 +126,28 @@ namespace Assets.Scripts.PowerUps.FireTails
             {
                 _timeFreezeState.OnFrozenChanged += HandleFrozenChanged;
             }
+
+            if (_hasStarted)
+            {
+                if (_timeFreezeState != null)
+                {
+                    HandleFrozenChanged(_timeFreezeState.IsFrozen);
+                }
+
+                SubscribeToPlayerEvents();
+            }
         }
 
         private void Start()
         {
-            if (_collectibleDropNotifier != null)
-            {
-                _collectibleDropNotifier.OnPowerUpCollected += HandlePowerUpCollected;
-            }
-
-            if (_playerManager != null && _playerManager.Health != null)
-            {
-                _playerManager.Health.OnNoHealth += HandlePlayerNoHealth;
-            }
-
             _playerManager?.CarVfxEffectsController?.ConfigureFireTailsTimings(_config.HazardLifetimeSeconds, _config.TrailFadeOutDuration);
+            if (_timeFreezeState != null)
+            {
+                HandleFrozenChanged(_timeFreezeState.IsFrozen);
+            }
+
+            _hasStarted = true;
+            SubscribeToPlayerEvents();
         }
 
         private void Update()
@@ -114,24 +158,26 @@ namespace Assets.Scripts.PowerUps.FireTails
                 return;
             }
 
-            bool isFrozen = _timeFreezeState != null && _timeFreezeState.IsFrozen;
+            float deltaTime = Time.deltaTime;
+            if (deltaTime <= 0f || (_timeFreezeState != null && _timeFreezeState.IsFrozen))
+            {
+                return;
+            }
 
+            double stepStartTime = _combatClock;
+            _combatClock += deltaTime;
             if (_timer.IsRunning)
             {
-                if (!isFrozen && _timer.Tick(Time.deltaTime))
+                float emissionTime = Mathf.Min(deltaTime, _timer.Remaining);
+                UpdateDriftHazardEmission(stepStartTime + emissionTime, emissionTime / deltaTime);
+                if (_timer.Tick(deltaTime))
                 {
                     EndActiveEmission();
                 }
-                else if (!isFrozen)
-                {
-                    UpdateDriftHazardEmission();
-                }
             }
 
-            if (!isFrozen && (_activeHazardNodeCount > 0 || _slowedMoversPreviousScan.Count > 0))
+            if (_activeHazardNodeCount > 0 || _slowedMoversPreviousScan.Count > 0 || _burnSchedules.Count > 0)
             {
-                _combatClock += Time.deltaTime;
-
                 int i = 0;
                 while (i < _activeHazardNodeCount)
                 {
@@ -148,7 +194,10 @@ namespace Assets.Scripts.PowerUps.FireTails
 
                 if (_combatClock >= _nextOverlapScanCombatTime || (_activeHazardNodeCount == 0 && _slowedMoversPreviousScan.Count > 0))
                 {
-                    _nextOverlapScanCombatTime = _combatClock + _config.OverlapCheckIntervalSeconds;
+                    if (_combatClock >= _nextOverlapScanCombatTime)
+                    {
+                        _nextOverlapScanCombatTime = AdvanceDeadline(_nextOverlapScanCombatTime, _config.OverlapCheckIntervalSeconds);
+                    }
                     EvaluateHazardCombatOverlaps();
                 }
             }
@@ -160,12 +209,6 @@ namespace Assets.Scripts.PowerUps.FireTails
             {
                 _timeFreezeState.OnFrozenChanged -= HandleFrozenChanged;
             }
-
-            DeactivateAndClearAllImmediate();
-        }
-
-        private void OnDestroy()
-        {
             if (_collectibleDropNotifier != null)
             {
                 _collectibleDropNotifier.OnPowerUpCollected -= HandlePowerUpCollected;
@@ -175,25 +218,41 @@ namespace Assets.Scripts.PowerUps.FireTails
             {
                 _playerManager.Health.OnNoHealth -= HandlePlayerNoHealth;
             }
+
+            DeactivateAndClearAllImmediate();
+        }
+
+        private void SubscribeToPlayerEvents()
+        {
+            if (_collectibleDropNotifier != null)
+            {
+                _collectibleDropNotifier.OnPowerUpCollected += HandlePowerUpCollected;
+            }
+
+            if (_playerManager != null && _playerManager.Health != null)
+            {
+                _playerManager.Health.OnNoHealth += HandlePlayerNoHealth;
+            }
         }
 
         private void HandleFrozenChanged(bool isFrozen)
         {
+            if (isFrozen)
+            {
+                Array.Clear(_tireTracks, 0, _tireTracks.Length);
+            }
             _playerManager?.CarVfxEffectsController?.SetFireTailsFrozen(isFrozen);
         }
 
         private void HandlePowerUpCollected(PowerUpType powerUpType)
         {
-            if (powerUpType != PowerUpType.FireTails)
+            if (!isActiveAndEnabled || powerUpType != PowerUpType.FireTails)
             {
                 return;
             }
 
             _timer.Start(_config.DurationSeconds);
-            for (int i = 0; i < FireTailsConstants.REAR_TIRE_TRACK_COUNT; i++)
-            {
-                _hasTrackContinuity[i] = false;
-            }
+            Array.Clear(_tireTracks, 0, _tireTracks.Length);
 
             _playerManager?.CarVfxEffectsController?.SetFireTailsActive(true);
             _audioClipPlayer?.PlayOneShot(PowerUpConstants.SFX_FIRE_TAILS_START);
@@ -207,6 +266,7 @@ namespace Assets.Scripts.PowerUps.FireTails
         private void EndActiveEmission()
         {
             _wasDriftingWithFireTails = false;
+            Array.Clear(_tireTracks, 0, _tireTracks.Length);
             _playerManager?.CarVfxEffectsController?.SetFireTailsActive(false);
             _audioClipPlayer?.PlayOneShot(PowerUpConstants.SFX_FIRE_TAILS_EXPIRE);
         }
@@ -214,11 +274,9 @@ namespace Assets.Scripts.PowerUps.FireTails
         private void DeactivateAndClearAllImmediate()
         {
             _timer.Stop();
+            _combatLifetime++;
             _wasDriftingWithFireTails = false;
-            for (int i = 0; i < FireTailsConstants.REAR_TIRE_TRACK_COUNT; i++)
-            {
-                _hasTrackContinuity[i] = false;
-            }
+            Array.Clear(_tireTracks, 0, _tireTracks.Length);
 
             _playerManager?.CarVfxEffectsController?.SetFireTailsActive(false);
 
@@ -235,11 +293,12 @@ namespace Assets.Scripts.PowerUps.FireTails
             _slowedMoversThisScan.Clear();
             _touchedDamageablesThisScan.Clear();
             _hitPositionByTargetThisScan.Clear();
-            _nextBurnTickTimeByTarget.Clear();
+            _burnSchedules.Clear();
             _activeHazardNodeCount = 0;
+            _nextOverlapScanCombatTime = _combatClock;
         }
 
-        private void UpdateDriftHazardEmission()
+        private void UpdateDriftHazardEmission(double sampleTime, float stepFraction)
         {
             if (_playerManager == null)
             {
@@ -251,10 +310,7 @@ namespace Assets.Scripts.PowerUps.FireTails
 
             if (car == null || carVfx == null || !car.IsGrounded || !car.IsDrifting)
             {
-                for (int i = 0; i < FireTailsConstants.REAR_TIRE_TRACK_COUNT; i++)
-                {
-                    _hasTrackContinuity[i] = false;
-                }
+                Array.Clear(_tireTracks, 0, _tireTracks.Length);
                 _wasDriftingWithFireTails = false;
                 return;
             }
@@ -266,47 +322,120 @@ namespace Assets.Scripts.PowerUps.FireTails
             }
 
             int tracksToSample = Mathf.Min(FireTailsConstants.REAR_TIRE_TRACK_COUNT, carVfx.RearDriftEmitterCount);
-            float sqrSpawnInterval = _config.SpawnIntervalDistance * _config.SpawnIntervalDistance;
-
             for (int trackIndex = 0; trackIndex < tracksToSample; trackIndex++)
             {
-                if (!carVfx.TryGetRearDriftEmitterWorldCandidate(trackIndex, out Vector3 candidate)
-                    || !car.TryGetTireGroundContact(candidate, out RaycastHit groundHit))
+                ref TireTrack track = ref _tireTracks[trackIndex];
+                if (!carVfx.TryGetRearDriftEmitterWorldCandidate(trackIndex, out Vector3 candidate))
                 {
-                    _hasTrackContinuity[trackIndex] = false;
+                    track = default;
                     continue;
                 }
 
-                Vector3 spawnPoint = groundHit.point + Vector3.up * FireTailsConstants.GROUND_SURFACE_OFFSET;
+                // At expiration only the active fraction of the observed segment can emit.
+                if (stepFraction < 1f)
+                {
+                    if (!track.HasSample)
+                    {
+                        continue;
+                    }
+                    candidate = Vector3.Lerp(track.Candidate, candidate, stepFraction);
+                }
 
-                if (!_hasTrackContinuity[trackIndex])
+                if (!car.TryGetTireGroundContact(candidate, out RaycastHit groundHit))
                 {
-                    AddHazardNode(spawnPoint);
-                    _lastSpawnPositions[trackIndex] = spawnPoint;
-                    _hasTrackContinuity[trackIndex] = true;
+                    track = default;
+                    continue;
                 }
-                else if ((spawnPoint - _lastSpawnPositions[trackIndex]).sqrMagnitude >= sqrSpawnInterval)
+
+                float remainder = 0f;
+                if (!track.HasSample || !TryEmitTrackSegment(car, in track, candidate, sampleTime, out remainder))
                 {
-                    AddHazardNode(spawnPoint);
-                    _lastSpawnPositions[trackIndex] = spawnPoint;
+                    AddHazardNode(groundHit.point, sampleTime);
                 }
+
+                track = new TireTrack(candidate, sampleTime, remainder);
             }
         }
 
-        private void AddHazardNode(Vector3 position)
+        private bool TryEmitTrackSegment(ICarController car, in TireTrack track, Vector3 candidate, double sampleTime, out float remainder)
         {
-            float expireTime = _combatClock + _config.HazardLifetimeSeconds;
+            remainder = 0f;
+            float spacing = _config.SpawnIntervalDistance;
+            float distance = Vector3.Distance(track.Candidate, candidate);
+            float probeSpacing = Mathf.Min(spacing, FireTailsConstants.GROUND_CONTINUITY_PROBE_SPACING);
+            if (!float.IsFinite(distance) || distance > _segmentGroundPoints.Length * probeSpacing)
+            {
+                return false;
+            }
+            if (distance == 0f)
+            {
+                remainder = track.SpacingRemainder;
+                return true;
+            }
+
+            int groundIntervals = Mathf.CeilToInt(distance / probeSpacing);
+            int emissionCount = Mathf.FloorToInt((track.SpacingRemainder + distance) / spacing);
+            if (groundIntervals - 1 + emissionCount > _segmentGroundPoints.Length)
+            {
+                return false;
+            }
+
+            // Validate the whole segment before creating any nodes along it.
+            for (int i = 1; i < groundIntervals; i++)
+            {
+                Vector3 groundSample = Vector3.Lerp(track.Candidate, candidate, (float)i / groundIntervals);
+                if (!car.TryGetTireGroundContact(groundSample, out _))
+                {
+                    return false;
+                }
+            }
+
+            float nextDistance = spacing - track.SpacingRemainder;
+            for (int i = 0; i < emissionCount; i++)
+            {
+                Vector3 emissionSample = Vector3.Lerp(track.Candidate, candidate, (nextDistance + i * spacing) / distance);
+                if (!car.TryGetTireGroundContact(emissionSample, out RaycastHit hit))
+                {
+                    return false;
+                }
+                _segmentGroundPoints[i] = hit.point;
+            }
+
+            for (int i = 0; i < emissionCount; i++)
+            {
+                float fraction = Mathf.Clamp01((nextDistance + i * spacing) / distance);
+                double emissionTime = track.SampleTime + (sampleTime - track.SampleTime) * fraction;
+                AddHazardNode(_segmentGroundPoints[i], emissionTime);
+            }
+
+            remainder = Mathf.Clamp(track.SpacingRemainder + distance - emissionCount * spacing, 0f, spacing);
+            return true;
+        }
+
+        private double AdvanceDeadline(double deadline, float interval)
+        {
+            return _combatClock + (interval - (_combatClock - deadline) % interval);
+        }
+
+        private void AddHazardNode(Vector3 position, double emissionTime)
+        {
+            if (_activeHazardNodeCount == 0)
+            {
+                _nextOverlapScanCombatTime = _combatClock;
+            }
+
+            FireHazardNode node = new FireHazardNode(
+                position + Vector3.up * FireTailsConstants.GROUND_SURFACE_OFFSET,
+                emissionTime + _config.HazardLifetimeSeconds);
 
             if (_activeHazardNodeCount < FireTailsConstants.MAX_HAZARD_NODES)
             {
-                _hazardNodes[_activeHazardNodeCount].Position = position;
-                _hazardNodes[_activeHazardNodeCount].ExpireCombatTime = expireTime;
-                _activeHazardNodeCount++;
+                _hazardNodes[_activeHazardNodeCount++] = node;
             }
             else
             {
                 int oldestIndex = 0;
-                float oldestExpiry = _hazardNodes[0].ExpireCombatTime;
+                double oldestExpiry = _hazardNodes[0].ExpireCombatTime;
                 for (int i = 1; i < FireTailsConstants.MAX_HAZARD_NODES; i++)
                 {
                     if (_hazardNodes[i].ExpireCombatTime < oldestExpiry)
@@ -316,13 +445,14 @@ namespace Assets.Scripts.PowerUps.FireTails
                     }
                 }
 
-                _hazardNodes[oldestIndex].Position = position;
-                _hazardNodes[oldestIndex].ExpireCombatTime = expireTime;
+                _hazardNodes[oldestIndex] = node;
             }
         }
 
         private void EvaluateHazardCombatOverlaps()
         {
+            int combatLifetime = _combatLifetime;
+            int previousScan = _scanIndex++;
             _touchedDamageablesThisScan.Clear();
             _hitPositionByTargetThisScan.Clear();
             _slowedMoversThisScan.Clear();
@@ -397,7 +527,18 @@ namespace Assets.Scripts.PowerUps.FireTails
                     continue;
                 }
 
-                if (!_nextBurnTickTimeByTarget.TryGetValue(target, out float nextTickTime) || _combatClock >= nextTickTime)
+                bool hasSchedule = _burnSchedules.TryGetValue(target, out BurnSchedule schedule);
+                bool isDue = !hasSchedule || _combatClock >= schedule.NextTickTime;
+                double nextTickTime = schedule.NextTickTime;
+                if (isDue)
+                {
+                    nextTickTime = hasSchedule && schedule.LastObservedScan == previousScan
+                        ? AdvanceDeadline(schedule.NextTickTime, _config.TickIntervalSeconds)
+                        : _combatClock + _config.TickIntervalSeconds;
+                }
+                _burnSchedules[target] = new BurnSchedule(nextTickTime, _scanIndex);
+
+                if (isDue)
                 {
                     if (target is IPositionalDamageable positionalTarget
                         && _hitPositionByTargetThisScan.TryGetValue(target, out Vector3 hitPosition))
@@ -409,19 +550,22 @@ namespace Assets.Scripts.PowerUps.FireTails
                         target.TakeDamage(_config.DamagePerTick);
                     }
 
-                    _nextBurnTickTimeByTarget[target] = _combatClock + _config.TickIntervalSeconds;
+                    if (combatLifetime != _combatLifetime)
+                    {
+                        return;
+                    }
                 }
             }
 
             _staleTargetsScratch.Clear();
-            foreach (KeyValuePair<IDamageable, float> kvp in _nextBurnTickTimeByTarget)
+            foreach (KeyValuePair<IDamageable, BurnSchedule> kvp in _burnSchedules)
             {
                 IDamageable target = kvp.Key;
                 if (target is UnityEngine.Object unityObj && unityObj == null)
                 {
                     _staleTargetsScratch.Add(target);
                 }
-                else if (_combatClock >= kvp.Value && !_touchedDamageablesThisScan.Contains(target))
+                else if (_combatClock >= kvp.Value.NextTickTime && !_touchedDamageablesThisScan.Contains(target))
                 {
                     _staleTargetsScratch.Add(target);
                 }
@@ -429,7 +573,7 @@ namespace Assets.Scripts.PowerUps.FireTails
 
             for (int i = 0; i < _staleTargetsScratch.Count; i++)
             {
-                _nextBurnTickTimeByTarget.Remove(_staleTargetsScratch[i]);
+                _burnSchedules.Remove(_staleTargetsScratch[i]);
             }
         }
     }

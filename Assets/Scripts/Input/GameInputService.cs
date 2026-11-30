@@ -1450,6 +1450,7 @@ namespace Assets.Scripts.Input
             if (emitChange)
             {
                 SyncSwitchFaceButtonOverrides();
+                ReapplyPolicy();
                 OnDeviceChanged?.Invoke();
             }
         }

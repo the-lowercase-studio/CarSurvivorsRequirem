@@ -26,10 +26,8 @@ namespace Assets.Scripts.Enemies.Bosses.Golem.Combat
         private Transform _initialParent;
         private Sequence _activeSequence;
         private float _damage;
-        private float _verticalOffset;
-        private float _width;
-        private float _height;
-        private float _depth;
+        private Vector3 _previousPosition;
+        private bool _isReturning;
         private bool _isActive;
 
         public bool IsActive
@@ -83,10 +81,8 @@ namespace Assets.Scripts.Enemies.Bosses.Golem.Combat
             Deactivate();
 
             _damage = damage;
-            _width = width;
-            _height = height;
-            _depth = depth;
-            _verticalOffset = verticalOffset;
+            _previousPosition = origin;
+            _isReturning = false;
             _isActive = true;
             _hitColliders.Clear();
 
@@ -115,28 +111,20 @@ namespace Assets.Scripts.Enemies.Bosses.Golem.Combat
 
             gameObject.SetActive(true);
 
-            CheckOverlap();
-
             Vector3 targetPosition = origin + direction * maxDistance;
             float travelTime = maxDistance / Mathf.Max(speed, 0.1f);
             float returnTime = travelTime * 0.8f;
+            float totalTime = travelTime + returnTime;
 
             _activeSequence = DOTween.Sequence().AsFreezable();
-            _activeSequence.Append(transform.DOMove(targetPosition, travelTime)
-                .SetEase(Ease.OutQuad)
-                .OnUpdate(CheckOverlap));
-            _activeSequence.AppendCallback(() =>
-            {
-                _hitColliders.Clear();
-            });
-            _activeSequence.Append(transform.DOMove(origin, returnTime)
-                .SetEase(Ease.InQuad)
-                .OnUpdate(CheckOverlap));
+            _activeSequence.Append(DOVirtual.Float(0f, totalTime, totalTime, elapsed =>
+                AdvanceTravel(origin, targetPosition, travelTime, returnTime, elapsed)).SetEase(Ease.Linear));
             _activeSequence.OnComplete(() =>
             {
                 Deactivate();
                 onComplete?.Invoke();
             });
+            MoveAndSweep(origin);
         }
 
         public void Deactivate()
@@ -171,26 +159,66 @@ namespace Assets.Scripts.Enemies.Bosses.Golem.Combat
             _activeSequence = null;
         }
 
-        private void CheckOverlap()
+        private void AdvanceTravel(Vector3 origin, Vector3 target, float travelTime, float returnTime, float elapsed)
+        {
+            if (elapsed < travelTime)
+            {
+                float remaining = 1f - elapsed / travelTime;
+                MoveAndSweep(Vector3.Lerp(origin, target, 1f - remaining * remaining));
+                return;
+            }
+
+            if (!_isReturning)
+            {
+                // A long tween step can cross both legs; finish the outbound sweep before clearing hits.
+                Sequence sequence = _activeSequence;
+                MoveAndSweep(target);
+                if (sequence != _activeSequence)
+                {
+                    return;
+                }
+
+                _isReturning = true;
+                _hitColliders.Clear();
+                if (elapsed == travelTime)
+                {
+                    return;
+                }
+            }
+
+            float returnProgress = returnTime > 0f ? (elapsed - travelTime) / returnTime : 1f;
+            MoveAndSweep(Vector3.Lerp(target, origin, returnProgress * returnProgress));
+        }
+
+        private void MoveAndSweep(Vector3 position)
         {
             if (!_isActive || _boxCollider == null)
             {
                 return;
             }
 
-            Vector3 center = transform.TransformPoint(_boxCollider.center);
-            Vector3 halfExtents = new Vector3(_width * 0.5f, _height * 0.5f, _depth * 0.5f);
+            Sequence sequence = _activeSequence;
+            Vector3 travel = position - _previousPosition;
+            _previousPosition = position;
+            transform.position = position;
+            Vector3 center = transform.TransformPoint(_boxCollider.center) - travel * 0.5f;
+            Vector3 halfExtents = _boxCollider.size * 0.5f;
+            halfExtents.z += travel.magnitude * 0.5f;
 
             int hitCount = Physics.OverlapBoxNonAlloc(center, halfExtents, _overlapBuffer, transform.rotation, EntityLayers.PlayerAndAllies, QueryTriggerInteraction.Collide);
             for (int i = 0; i < hitCount; i++)
             {
                 Collider hit = _overlapBuffer[i];
-                if (hit != null && !_hitColliders.Contains(hit))
-                {
-                    _hitColliders.Add(hit);
-                    EntityManipulationHelper.Damage(hit, _damage);
-                }
                 _overlapBuffer[i] = null;
+                if (hit != null && _hitColliders.Add(hit))
+                {
+                    EntityManipulationHelper.Damage(hit, _damage);
+                    if (sequence != _activeSequence)
+                    {
+                        Array.Clear(_overlapBuffer, i + 1, hitCount - i - 1);
+                        return;
+                    }
+                }
             }
         }
 

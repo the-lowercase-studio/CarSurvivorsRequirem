@@ -25,7 +25,7 @@ It does not calculate damage, change health values, choose combat targets, play 
   - Assets/Scripts/Settings/DamageNumbersSetting.cs
   - Assets/Scripts/UI/Settings/DamageNumbersOption.cs
   - Assets/Scripts/Spawners/WorldSpace/IInWorldSpaceSpawner.cs
-  - Assets/Scripts/ObjectLifecycle/Actions/IEnableDisableFunctionalityTrigger.cs
+  - Assets/Scripts/ObjectLifeCycle/Actions/IEnableDisableFunctionalityTrigger.cs
 - Automated tests:
   - Assets/Scripts/Editor/Tests/BossDamageNumbersTests.cs
 - Related docs:
@@ -70,7 +70,7 @@ It does not calculate damage, change health values, choose combat targets, play 
   - DamageNumbersSpawner.Spawn exits early when popups are disabled.
   - The spawner fetches a DamageNumber from _damageNumberPool, sets its world position, and calls OrientDamageNumberToCamera(damageNumber), which resets root rotation to Quaternion.identity, applies _mainCamera to the cached FaceMainCameraDirection components, and calls SnapToTargetRotation() so the popup faces the camera immediately before rendering its first frame.
   - The spawner picks the last serialized threshold entry whose Treshold (preserved spelling) is less than or equal to the incoming damage from _visualApearanceByDamageTresholds. If none matches, the popup is immediately released back to the pool.
-  - When specificConfig.IsBoss is true, the spawner multiplies the copied DamageNumberApearance.GrowFontSizeAnimationScaleMultiplier by _bossDamagePopupScaleMultiplier (defaulting to DamageNumberConstants.BOSS_SCALE_MULTIPLIER = 1.5f).
+  - When specificConfig.IsBoss is true, the spawner multiplies the copied DamageNumberApearance.GrowFontSizeAnimationScaleMultiplier by _bossDamagePopupScaleMultiplier. Both the default constant and the inspected Assets/Scenes/Boot.unity value are 1.5.
   - DamageNumber.Initialize(config, pos, dest, _damagePopupVisibilityDuration) sets TextMeshPro text ("{0:0}"), color, and fontSize, sets TargetScale = Vector3.one * growScaleMultiplier, resets transform.localScale = Vector3.zero, and enables Update() interpolation.
   - Each frame in DamageNumber.Update(), normalized time t = Clamp01(_elapsedTime / duration) drives cosine-eased position interpolation (positionT = -(Cos(PI * t) - 1) * 0.5) and sine-curve scale (TargetScale * Sin(t * PI)). When t >= 1f, _isAnimating clears, localScale resets to Vector3.zero, and OnLifeEnd fires.
   - DamageNumbersSpawner.DamageNumber_OnLifeEnd unsubscribes, decrements CurrentlySpawnedObjectsCount, releases the popup back to _damageNumberPool, and raises OnSpawnedEntityReleased.
@@ -108,7 +108,7 @@ It does not calculate damage, change health values, choose combat targets, play 
 
 - Upstream dependencies:
   - Enemy.TakeDamage, GolemBoss.TakeDamage, and TowerBossBase.TakeDamage (including MortarTowerBoss and RailgunTowerBoss) are the gameplay producers of damage number requests.
-  - EntityManipulationHelper.Damage, Projectile, MinigunTurret, LasergunTurret, SawBlade, and FireTailsService forward world hit positions to IPositionalDamageable targets.
+  - Weapon and hazard owners resolve hits and forward their world positions. EntityManipulationHelper dispatches positional damage to IPositionalDamageable. Minigun, Lasergun, Saw, Landmine, Drone and Fire Tails have their own contact selection rules. Keep deduplication with the relevant attack path.
   - DamageNumbersOption and DamageNumbersSetting control the enabled state from player settings.
   - BootLoader provides the spawner instance and active scene MainCamera to Reflex scene containers.
 - Downstream consumers:
@@ -125,8 +125,7 @@ It does not calculate damage, change health values, choose combat targets, play 
   - DamageNumber.IsInitialized() remains true after the first initialization and is not reset on pool release (_isAnimating in Update() controls active interpolation).
   - _popupsSpeedRange is serialized on DamageNumbersSpawner but not used by the current Update() movement interpolation, which uses _damagePopupVisibilityDuration directly.
 - Open design questions:
-  - Should critical hits, healing, shields, or resisted damage use separate appearance rules?
-  - Should popup placement be deterministic for tests or replay-like features?
+  - Check the HUD-facing camera rebind across scene reload, regular versus boss pool reuse and Railgun leg anchoring in Unity when modifying popup behavior.
 - Suggested follow-up tasks:
   - Decide whether to migrate misspelled type and field names with Unity serialization compatibility safeguards.
   - Either use _popupsSpeedRange for movement timing/randomization or remove it in a dedicated cleanup.

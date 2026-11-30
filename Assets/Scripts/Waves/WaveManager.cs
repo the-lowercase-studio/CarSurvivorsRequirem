@@ -2,7 +2,6 @@ using Assets.Scripts.GameFlow;
 using Assets.Scripts.GameFlow.Config;
 using Assets.Scripts.PowerUps.Freeze;
 using Assets.Scripts.Spawners.Enemies;
-using Assets.Scripts.Spawners.GridSpace;
 using Reflex.Attributes;
 using UnityEngine;
 
@@ -15,7 +14,7 @@ namespace Assets.Scripts.Waves
 
     public class WaveManager : MonoBehaviour, IWaveFreezer
     {
-        [Inject] private readonly IOnRandomGridPosSpawner<EnemiesSpawner> _enemiesSpawner = null;
+        [Inject] private readonly IEnemyWaveSpawner _enemiesSpawner = null;
         [Inject] private readonly ITimeFreezeState _timeFreezeState = null;
         [Inject] private readonly IRunSessionService _runSessionService = null;
 
@@ -26,7 +25,8 @@ namespace Assets.Scripts.Waves
         private float _effectiveGrowthMultiplier;
         private ushort _maxEnemiesInWave;
         private ushort _maxEnemiesInWaveCap = ushort.MaxValue;
-        private ushort _wave = 1;
+        private bool _hasStartedWave;
+        private bool _isWaitingToRetry;
 
         public bool IsFrozen { get; set; }
 
@@ -79,20 +79,28 @@ namespace Assets.Scripts.Waves
 
         private void WavesProcess(float deltaTime)
         {
-            if ((_wave == 1 || _enemiesSpawner.CurrentlySpawnedObjectsCount > 0) && _currentSpawnWaveDelay > 0)
+            bool canStartOnClear = _hasStartedWave && !_isWaitingToRetry
+                && _enemiesSpawner.CurrentlySpawnedObjectsCount == 0;
+            if (!canStartOnClear && _currentSpawnWaveDelay > 0f)
             {
                 _currentSpawnWaveDelay -= deltaTime;
+                if (_currentSpawnWaveDelay > 0f)
+                {
+                    return;
+                }
             }
-            else
-            {
-                SpawnWave();
-                _currentSpawnWaveDelay = _effectiveWaveDelay;
-            }
-        }
 
-        private void SpawnWave()
-        {
-            _enemiesSpawner.SpawnAtRandomGridPos(_maxEnemiesInWave);
+            // Excess time may shift the next timed wave, but cannot queue another spawn.
+            float overshoot = canStartOnClear ? 0f : -_currentSpawnWaveDelay % _effectiveWaveDelay;
+            _currentSpawnWaveDelay = _effectiveWaveDelay - overshoot;
+            _isWaitingToRetry = _enemiesSpawner.SpawnWave(_maxEnemiesInWave) == 0;
+            if (_isWaitingToRetry)
+            {
+                _currentSpawnWaveDelay = _effectiveWaveDelay;
+                return;
+            }
+
+            _hasStartedWave = true;
             float maxEnemiesInWave = _maxEnemiesInWave * _effectiveGrowthMultiplier;
             if (maxEnemiesInWave < _maxEnemiesInWaveCap)
             {
@@ -102,7 +110,6 @@ namespace Assets.Scripts.Waves
             {
                 _maxEnemiesInWave = _maxEnemiesInWaveCap;
             }
-            _wave++;
         }
     }
 }

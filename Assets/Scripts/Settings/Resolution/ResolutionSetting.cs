@@ -11,12 +11,8 @@ namespace Assets.Scripts.Settings.Resolution
         {
             get
             {
-                IEnumerable<SerializableResolution> available = ScreenSerializableResolutionHelper.GetAvailableResolutions();
-                foreach (SerializableResolution res in available)
-                {
-                    return res;
-                }
-                return default;
+                IReadOnlyList<SerializableResolution> available = ScreenSerializableResolutionHelper.GetAvailableResolutions();
+                return available.Count > 0 ? available[0] : default;
             }
         }
 
@@ -49,26 +45,15 @@ namespace Assets.Scripts.Settings.Resolution
 
         public void Load()
         {
-            SerializableResolution storedValue = GetValueOrStoredDefault();
-
-            SerializableResolution resolution = default;
-            IEnumerable<SerializableResolution> available = ScreenSerializableResolutionHelper.GetAvailableResolutions();
-            foreach (SerializableResolution r in available)
+            IReadOnlyList<SerializableResolution> available = ScreenSerializableResolutionHelper.GetAvailableResolutions();
+            if (available.Count == 0)
             {
-                if (r.Equals(storedValue))
-                {
-                    resolution = r;
-                    break;
-                }
+                return;
             }
 
-            if (resolution.Equals(default(SerializableResolution)))
-            {
-                resolution = DefaultValue;
-            }
-
+            int preferredIndex = ScreenSerializableResolutionHelper.FindResolutionIndex(available, GetValueOrStoredDefault());
             ScreenSerializableResolutionHelper.SetResolution(
-                resolution,
+                available[Mathf.Max(0, preferredIndex)],
                 _fullScreenSetting.GetValueOrStoredDefault()
             );
         }

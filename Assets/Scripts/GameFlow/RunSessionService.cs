@@ -4,6 +4,7 @@ using Assets.ScriptableObjects.Player.Skills;
 using Assets.Scripts.GameFlow.Config;
 using Assets.Scripts.Player;
 using Assets.Scripts.Skills;
+using Assets.Scripts.Skills.UpgradeFlow;
 using UnityEngine;
 
 namespace Assets.Scripts.GameFlow
@@ -71,7 +72,13 @@ namespace Assets.Scripts.GameFlow
         void ResetSessionToTier(int tierIndex);
     }
 
-    public class RunSessionService : IRunSessionService
+    public interface IRunSkillRewardCarryover
+    {
+        void StorePendingSkillRewards(SkillRewardCarryover rewards);
+        SkillRewardCarryover TakePendingSkillRewards();
+    }
+
+    public class RunSessionService : IRunSessionService, IRunSkillRewardCarryover
     {
         private static bool IsDevCheatsSupported
         {
@@ -87,6 +94,7 @@ namespace Assets.Scripts.GameFlow
 
         private readonly GameLoopProgressionConfigSO _progressionConfig;
         private RunSessionSnapshot _snapshot;
+        private SkillRewardCarryover _pendingSkillRewards;
         private bool _isGodModeEnabled;
 
         public int CurrentTierIndex { get; private set; }
@@ -169,6 +177,18 @@ namespace Assets.Scripts.GameFlow
             _isGodModeEnabled = IsDevCheatsSupported && isEnabled;
         }
 
+        public void StorePendingSkillRewards(SkillRewardCarryover rewards)
+        {
+            _pendingSkillRewards = rewards;
+        }
+
+        public SkillRewardCarryover TakePendingSkillRewards()
+        {
+            SkillRewardCarryover result = _pendingSkillRewards;
+            _pendingSkillRewards = null;
+            return result;
+        }
+
         public void ResetSession()
         {
             ResetSessionToTier(0);
@@ -180,6 +200,7 @@ namespace Assets.Scripts.GameFlow
             CurrentTierIndex = tierIndex;
             AccumulatedRunSeconds = 0;
             _snapshot = null;
+            _pendingSkillRewards = null;
             _isGodModeEnabled = false;
         }
 
@@ -238,9 +259,7 @@ namespace Assets.Scripts.GameFlow
                     continue;
                 }
 
-                string skillKey = string.IsNullOrEmpty(skill.SkillInfo.Name)
-                    ? skill.SkillInfo.name
-                    : skill.SkillInfo.Name;
+                string skillKey = SkillsRegistry.GetSkillName(skill);
 
                 var savedStats = new List<SavedStatValue>();
                 if (skill is IUpgradeableSkill upgradeableSkill && upgradeableSkill.Config != null)

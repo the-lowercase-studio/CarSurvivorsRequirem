@@ -43,6 +43,8 @@ namespace Assets.Scripts.UI.Input
         private GameObject _lastSelectedInDropdown;
         private bool _isInitialized;
 
+        public Selectable TerminalDefault { get; set; }
+
         public EventSystem EventSystem
         {
             get { return _eventSystem; }

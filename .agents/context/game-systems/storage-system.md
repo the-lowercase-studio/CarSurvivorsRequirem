@@ -36,7 +36,7 @@ It is not responsible for applying settings to Unity systems, deciding scoreboar
 
 - Core components:
   - Assets/Scripts/Storage/AppStorage.cs is a static key/value store backed by Assets/Data/AppStorage.Editor.json in the Unity Editor and Data/AppStorage.json under the build root resolved from Directory.GetParent(Application.dataPath) in builds, with AppDomain.CurrentDomain.BaseDirectory only as a fallback when that parent is unavailable.
-  - Assets/Scripts/Storage/AppStorage.cs keeps an in-memory Dictionary<string, JToken> cache initialized by its static constructor. It exposes TryGetValue<T>(string key, out T value), TryGetRawToken(string key, out JToken token) for schema-migration inspection, and SetValue<T>(string key, T value).
+  - AppStorage publishes an in-memory Dictionary<string, JToken> snapshot. TryGetRawToken returns a deep clone; TryGetValue converts a token and returns false on a missing key or conversion failure.
   - Assets/Scripts/Storage/IAppStorageValue.cs defines the contract for domain-owned persisted values: DefaultValue, GetKey(), GetValueOrStoredDefault(), and SaveValue(T value).
   - Settings extend the storage contract through ISetting<TSelf, TRepresentedBy>, which combines IAppStorageValue<TRepresentedBy> with ISettingLoader.
   - Assets/Scripts/ScoreBoard/StoredScoreBoard.cs implements IAppStorageValue<List<ScoreBoardRecord>> directly (using AppStorage.TryGetRawToken to migrate legacy List<uint> arrays into ScoreBoardRecord lists) and is registered as a project-level singleton.
@@ -53,8 +53,8 @@ It is not responsible for applying settings to Unity systems, deciding scoreboar
   3. Consumers call TryGetValue<T>(key, out value) (or TryGetRawToken(key, out JToken token) when migrating legacy token shapes such as StoredScoreBoard) through their own GetValueOrStoredDefault() method.
   4. If a key is missing or conversion to T throws, the consumer returns its domain-owned DefaultValue.
   5. Consumers call SetValue<T>(key, value) through SaveValue(T value).
-  6. SetValue creates the active Data directory when needed, updates the cache, serializes the full dictionary with indented JSON, and overwrites the active storage JSON (catching and logging any IO/serialization exception via Debug.LogError).
-  7. Assets/Scripts/Settings/UserSettingsLoader.cs Awake iterates injected ISettingLoader instances so settings can load stored/default values and apply them to Unity systems.
+  6. SetValue serializes writers with a process-local lock, copies the previous snapshot and stages the full JSON at a unique path beside the destination. It flushes the stage to disk, replaces the existing destination or moves the first save, and publishes the new snapshot only after the file operation succeeds. Errors are logged, and the stage is cleaned up when possible.
+  7. UserSettingsLoader applies non-audio settings in Awake and audio volume in Start. Settings and scoreboard own persisted-value defaults and conversion policy.
   8. Scoreboard services read and write Assets/Scripts/ScoreBoard/StoredScoreBoard.cs from project-level services and menu/end-of-run presenters.
 
 ## Rules and Invariants
@@ -68,7 +68,7 @@ It is not responsible for applying settings to Unity systems, deciding scoreboar
 - Ordering or sequencing guarantees:
   - AppStorage.Load() runs before any public TryGetValue, TryGetRawToken, or SetValue call because it is invoked by the static constructor.
   - SetValue writes immediately; there is no deferred save queue.
-  - Settings are applied when Assets/Scripts/Settings/UserSettingsLoader.cs Awake runs and when setting UI options save and reload their setting.
+  - A failed synchronous save leaves the preceding cache snapshot in use. SetValue returns void, so callers have no success flag.
 - Constraints contributors must preserve:
   - Do not move setting application logic into Assets/Scripts/Storage/AppStorage.cs; it should only persist and retrieve values.
   - Do not change key strings casually. A renamed key is a persisted-data breaking change unless a migration path reads the previous key.
@@ -113,11 +113,11 @@ It is not responsible for applying settings to Unity systems, deciding scoreboar
 
 - Known limitations:
   - TryGetValue<T> swallows conversion exceptions without logging, so invalid stored values silently fall back to defaults.
-  - Assets/Scripts/Storage/AppStorage.cs writes the full JSON file on every SetValue call and has no batching or concurrency protection.
+  - Each save rewrites the full JSON file. The writer lock covers this process only. A consumer that reads, transforms and then writes a value still owns coordination for that multi-call operation.
   - Storage is static and not DI-bound, which keeps usage simple but makes isolated file-level tests harder (domain adapters like StoredScoreBoard.ParseRecords and ScoreBoardNewScoreSaver.InsertAndSort expose static pure methods for EditMode testing).
   - SettingsFilePath is selected with UNITY_EDITOR, so Editor and build runs use separate JSON files.
 - Open design questions:
   - Should storage move behind an injectable interface to support isolated storage-file unit tests or alternate backends?
 - Suggested follow-up tasks:
-  - Add focused persistence tests around missing/corrupt settings files, enum conversion, and SerializableResolution round-trips.
+  - Manual verification for a storage change covers missing or corrupt files, legacy scoreboard reads, replacement of an existing file, and a failing save with a readable previous cache.
   - Review whether AppStorage.TryGetValue<T> should log conversion warnings with the key name to make malformed persisted data easier to diagnose.

@@ -74,7 +74,7 @@ namespace Assets.Scripts.PowerUps.Freeze
             }
         }
 
-        private void Start()
+        private void OnEnable()
         {
             if (_collectibleDropNotifier != null)
             {
@@ -103,11 +103,6 @@ namespace Assets.Scripts.PowerUps.Freeze
 
         private void OnDisable()
         {
-            EndFreeze(notifyPresentation: false);
-        }
-
-        private void OnDestroy()
-        {
             if (_collectibleDropNotifier != null)
             {
                 _collectibleDropNotifier.OnPowerUpCollected -= HandlePowerUpCollected;
@@ -118,7 +113,7 @@ namespace Assets.Scripts.PowerUps.Freeze
 
         private void HandlePowerUpCollected(PowerUpType powerUpType)
         {
-            if (powerUpType == PowerUpType.FreezeTimer)
+            if (isActiveAndEnabled && powerUpType == PowerUpType.FreezeTimer)
             {
                 StartOrResetFreeze();
             }

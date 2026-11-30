@@ -71,7 +71,7 @@ namespace Assets.Scripts.Skills.PlayerSkills.Lasergun
 
         public bool AdvanceFireTimer(float deltaTime)
         {
-            if (!_isInitialized || !isActiveAndEnabled || deltaTime <= 0f)
+            if (!_isInitialized || !isActiveAndEnabled || deltaTime <= 0f || !float.IsFinite(deltaTime))
             {
                 return false;
             }
@@ -88,7 +88,7 @@ namespace Assets.Scripts.Skills.PlayerSkills.Lasergun
                 return false;
             }
 
-            _elapsed = 0f;
+            _elapsed = _isInitialShotPending ? 0f : _elapsed % delay;
             _isInitialShotPending = false;
             ShootFromTurrets();
             return true;

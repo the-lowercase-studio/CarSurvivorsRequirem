@@ -141,7 +141,7 @@ namespace Assets.Scripts.ReflexDI
             builder.AddSingleton(typeof(SkillUpgradeFlow), typeof(ISkillUpgradeFlow));
 
             //Spawners
-            builder.AddSingleton(_enemiesSpawner, typeof(IOnRandomGridPosSpawner<EnemiesSpawner>));
+            builder.AddSingleton(_enemiesSpawner, typeof(IOnRandomGridPosSpawner<EnemiesSpawner>), typeof(IEnemyWaveSpawner));
             builder.AddSingleton(_enemiesSpawner, typeof(ISwarmEnemySpawner));
             builder.AddSingleton(_enemiesSpawner, typeof(IEnemySpawnDifficultyController));
             builder.AddSingleton(_enemiesSpawner, typeof(IActiveEnemiesProvider));

@@ -78,7 +78,7 @@ AudioSource:
   m_GameObject: {fileID: 1634929208120961783}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 24300002, guid: 82a68bf67d126cb49861e14145b93681, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0
@@ -183,37 +183,37 @@ MonoBehaviour:
     _clipVariants:
     - _audioClip: {fileID: 8300000, guid: 64fe1028db3e39d489990aa337610bf1, type: 3}
       _volume: 0.45
-      _pitch: 0
+      _pitch: 1
       _loop: 0
     - _audioClip: {fileID: 8300000, guid: a8b94df198c1387439f7332481d1c7a3, type: 3}
       _volume: 0.45
-      _pitch: 0
+      _pitch: 1
       _loop: 0
     - _audioClip: {fileID: 8300000, guid: f0a12dff7d8ced54bb9828ffd85608b2, type: 3}
       _volume: 0.45
-      _pitch: 0
+      _pitch: 1
       _loop: 0
     - _audioClip: {fileID: 8300000, guid: 2713c7923aa47c44180cd1f50a2099ed, type: 3}
       _volume: 0.45
-      _pitch: 0
+      _pitch: 1
       _loop: 0
     - _audioClip: {fileID: 8300000, guid: 4b254872ebada9c409a255a1df1e6014, type: 3}
       _volume: 0.45
-      _pitch: 0
+      _pitch: 1
       _loop: 0
   - _name: Death
     _clipVariants:
     - _audioClip: {fileID: 8300000, guid: 5b8f4fdf02bb20144a2ef959e5e3a86e, type: 3}
       _volume: 0.7
-      _pitch: 0
+      _pitch: 1
       _loop: 0
     - _audioClip: {fileID: 8300000, guid: d34d1de4ecd38c5459c2ae4a0f85f53d, type: 3}
       _volume: 0.7
-      _pitch: 0
+      _pitch: 1
       _loop: 0
     - _audioClip: {fileID: 8300000, guid: 465793c5bac0b8144b4ad6b362201467, type: 3}
       _volume: 0.7
-      _pitch: 0
+      _pitch: 1
       _loop: 0
 --- !u!1 &3415771893353170338
 GameObject:

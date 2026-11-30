@@ -6,7 +6,6 @@ using Assets.Scripts.GameFlow.Config;
 using Assets.Scripts.Player;
 using Assets.Scripts.PowerUps.Freeze;
 using Assets.Scripts.Spawners.Enemies;
-using Assets.Scripts.Spawners.GridSpace;
 using Assets.Scripts.Waves;
 using NUnit.Framework;
 using Reflex.Core;
@@ -56,9 +55,6 @@ namespace Assets.Scripts.Editor.Tests
             Assert.AreEqual(0, harness.EnemySpawner.SpawnCounts.Count);
 
             harness.WaveManager.AdvanceWaves(0.25f);
-            Assert.AreEqual(0, harness.EnemySpawner.SpawnCounts.Count);
-
-            harness.WaveManager.AdvanceWaves(0.0625f);
             Assert.AreEqual(1, harness.EnemySpawner.SpawnCounts.Count);
             Assert.AreEqual(4, harness.EnemySpawner.SpawnCounts[0]);
 
@@ -67,7 +63,6 @@ namespace Assets.Scripts.Editor.Tests
             Assert.AreEqual(1, harness.EnemySpawner.SpawnCounts.Count);
 
             harness.WaveManager.AdvanceWaves(0.25f);
-            harness.WaveManager.AdvanceWaves(0.0625f);
             Assert.AreEqual(2, harness.EnemySpawner.SpawnCounts.Count);
             Assert.AreEqual(5, harness.EnemySpawner.SpawnCounts[1]);
         }
@@ -410,7 +405,7 @@ namespace Assets.Scripts.Editor.Tests
             FakeTimeFreezeState timeFreeze = new FakeTimeFreezeState();
 
             ContainerBuilder builder = new ContainerBuilder().SetName("WaveManagerTestContainer");
-            builder.AddSingleton(enemySpawner, typeof(IOnRandomGridPosSpawner<EnemiesSpawner>));
+            builder.AddSingleton(enemySpawner, typeof(IEnemyWaveSpawner));
             builder.AddSingleton(timeFreeze, typeof(ITimeFreezeState));
             if (runSessionService != null)
             {
@@ -476,7 +471,6 @@ namespace Assets.Scripts.Editor.Tests
         private static void AdvanceDelayAndTrigger(WaveManager waveManager, float exactDelay)
         {
             waveManager.AdvanceWaves(exactDelay);
-            waveManager.AdvanceWaves(0.0625f);
         }
 
         private static void AdvanceWavesRepeated(WaveManager waveManager, float delayStep, int waveCount)
@@ -539,22 +533,18 @@ namespace Assets.Scripts.Editor.Tests
             }
         }
 
-        private sealed class FakeRandomWaveEnemySpawner : IOnRandomGridPosSpawner<EnemiesSpawner>
+        private sealed class FakeRandomWaveEnemySpawner : IEnemyWaveSpawner
         {
             public List<int> SpawnCounts { get; } = new List<int>();
             public uint ActiveCount { get; set; }
             public uint CurrentlySpawnedObjectsCount { get { return ActiveCount; } }
 
-            public event EventHandler OnSpawnedEntityReleased
-            {
-                add { }
-                remove { }
-            }
-
-            public void SpawnAtRandomGridPos(int count = 1)
+            public int SpawnWave(int count)
             {
                 SpawnCounts.Add(count);
-                ActiveCount += (uint)Mathf.Max(0, count);
+                int spawned = Mathf.Max(0, count);
+                ActiveCount += (uint)spawned;
+                return spawned;
             }
         }
 

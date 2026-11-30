@@ -13,6 +13,16 @@ namespace Assets.Scripts.Editor.Tools
         private const string PREFAB_DIR = "Assets/Prefabs/UI/DevConsole";
         private const string PREFAB_PATH = "Assets/Prefabs/UI/DevConsole/DevConsolePresenter.prefab";
 
+        private static readonly (string Field, string Path)[] _collectibleBindings =
+        {
+            ("_nukePrefab", DevConsoleConstants.NUKE_PREFAB_PATH),
+            ("_freezeTimerPrefab", DevConsoleConstants.FREEZE_TIMER_PREFAB_PATH),
+            ("_bubbleShieldPrefab", DevConsoleConstants.BUBBLE_SHIELD_PREFAB_PATH),
+            ("_armorPrefab", DevConsoleConstants.ARMOR_PREFAB_PATH),
+            ("_fireTailsPrefab", DevConsoleConstants.FIRE_TAILS_PREFAB_PATH),
+            ("_skillCratePrefab", DevConsoleConstants.SKILL_CRATE_PREFAB_PATH)
+        };
+
         [MenuItem("Tools/Dev Console/Create Dev Console Prefab")]
         public static void CreateDevConsolePrefab()
         {
@@ -229,6 +239,11 @@ namespace Assets.Scripts.Editor.Tools
                 return;
             }
 
+            if (!TryLoadCollectiblePrefabs(out GameObject[] collectiblePrefabs))
+            {
+                return;
+            }
+
             CreateDevConsolePrefab();
             GameObject prefabAsset = AssetDatabase.LoadAssetAtPath<GameObject>(PREFAB_PATH);
 
@@ -247,12 +262,10 @@ namespace Assets.Scripts.Editor.Tools
             GameplayDevCommandsRegistrar registrar = presenter.gameObject.AddComponent<GameplayDevCommandsRegistrar>();
             Undo.RegisterCreatedObjectUndo(registrar, "Add GameplayDevCommandsRegistrar");
 
-            SerializedObject serializedRegistrar = new SerializedObject(registrar);
-            serializedRegistrar.FindProperty("_nukePrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(DevConsoleConstants.NUKE_PREFAB_PATH);
-            serializedRegistrar.FindProperty("_freezeTimerPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(DevConsoleConstants.FREEZE_TIMER_PREFAB_PATH);
-            serializedRegistrar.FindProperty("_bubbleShieldPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(DevConsoleConstants.BUBBLE_SHIELD_PREFAB_PATH);
-            serializedRegistrar.FindProperty("_skillCratePrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(DevConsoleConstants.SKILL_CRATE_PREFAB_PATH);
-            serializedRegistrar.ApplyModifiedProperties();
+            if (!ApplyCollectiblePrefabs(registrar, collectiblePrefabs))
+            {
+                return;
+            }
 
             SerializedObject serializedInstaller = new SerializedObject(installer);
             serializedInstaller.FindProperty("_devConsolePresenter").objectReferenceValue = presenter;
@@ -283,18 +296,54 @@ namespace Assets.Scripts.Editor.Tools
                 return;
             }
 
-            SerializedObject serializedRegistrar = new SerializedObject(registrar);
-            serializedRegistrar.FindProperty("_nukePrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(DevConsoleConstants.NUKE_PREFAB_PATH);
-            serializedRegistrar.FindProperty("_freezeTimerPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(DevConsoleConstants.FREEZE_TIMER_PREFAB_PATH);
-            serializedRegistrar.FindProperty("_bubbleShieldPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(DevConsoleConstants.BUBBLE_SHIELD_PREFAB_PATH);
-            serializedRegistrar.FindProperty("_skillCratePrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(DevConsoleConstants.SKILL_CRATE_PREFAB_PATH);
-            serializedRegistrar.ApplyModifiedProperties();
+            if (!TryLoadCollectiblePrefabs(out GameObject[] collectiblePrefabs) || !ApplyCollectiblePrefabs(registrar, collectiblePrefabs))
+            {
+                return;
+            }
 
             EditorUtility.SetDirty(registrar);
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(registrar.gameObject.scene);
             UnityEditor.SceneManagement.EditorSceneManager.SaveScene(registrar.gameObject.scene);
 
             Debug.Log("[DevConsolePrefabBuilder] Successfully wired collectible prefabs to GameplayDevCommandsRegistrar in active scene.");
+        }
+
+        private static bool TryLoadCollectiblePrefabs(out GameObject[] prefabs)
+        {
+            prefabs = new GameObject[_collectibleBindings.Length];
+            bool allFound = true;
+            for (int i = 0; i < _collectibleBindings.Length; i++)
+            {
+                string path = _collectibleBindings[i].Path;
+                prefabs[i] = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (prefabs[i] == null)
+                {
+                    Debug.LogError($"[DevConsolePrefabBuilder] Collectible prefab not found at '{path}'.");
+                    allFound = false;
+                }
+            }
+
+            return allFound;
+        }
+
+        private static bool ApplyCollectiblePrefabs(GameplayDevCommandsRegistrar registrar, GameObject[] prefabs)
+        {
+            SerializedObject serializedRegistrar = new SerializedObject(registrar);
+            for (int i = 0; i < _collectibleBindings.Length; i++)
+            {
+                string field = _collectibleBindings[i].Field;
+                SerializedProperty property = serializedRegistrar.FindProperty(field);
+                if (property == null || property.propertyType != SerializedPropertyType.ObjectReference)
+                {
+                    Debug.LogError($"[DevConsolePrefabBuilder] Registrar collectible field '{field}' is missing or invalid.", registrar);
+                    return false;
+                }
+
+                property.objectReferenceValue = prefabs[i];
+            }
+
+            serializedRegistrar.ApplyModifiedProperties();
+            return true;
         }
     }
 }

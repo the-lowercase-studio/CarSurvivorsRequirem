@@ -4,9 +4,11 @@
  *
  */
 
-using UnityEditor;
-using UnityEngine;
 using System;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditorInternal;
+using UnityEngine;
 
 namespace Assets.Scripts.Editor.Tools
 {
@@ -38,59 +40,115 @@ namespace Assets.Scripts.Editor.Tools
                     return;
                 }
 
-                Undo.RegisterFullObjectHierarchyUndo(_target, "Smart Copy Components");
+                var copies = new List<(Component Source, GameObject Target, Component Existing, int Occurrence)>();
+                PlanCopies(_source, _target, _includeChildren, copies);
+                if (copies.Count == 0)
+                {
+                    return;
+                }
 
-                CopyComponentsRecursive(_source, _target, _includeChildren);
+                Undo.RegisterFullObjectHierarchyUndo(_target, "Smart Copy Components");
+                foreach (var copy in copies)
+                {
+                    Component target = copy.Existing;
+                    if (target == null)
+                    {
+                        // An earlier paste may have created a component required by its source type.
+                        target = FindComponentOccurrence(copy.Target.GetComponents<Component>(), copy.Source.GetType(), copy.Occurrence);
+                    }
+
+                    if (target != null)
+                    {
+                        CopySerializedValues(copy.Source, target);
+                    }
+                    else if (!ComponentUtility.CopyComponent(copy.Source) || !ComponentUtility.PasteComponentAsNew(copy.Target))
+                    {
+                        Debug.LogWarning($"Could not copy {copy.Source.GetType().Name} to '{copy.Target.name}'.", copy.Target);
+                    }
+                }
             }
         }
 
-        private void CopyComponentsRecursive(GameObject from, GameObject to, bool recursive)
+        private static void PlanCopies(
+            GameObject from,
+            GameObject to,
+            bool recursive,
+            List<(Component Source, GameObject Target, Component Existing, int Occurrence)> copies)
         {
-            CopyComponents(from, to);
+            Component[] destinationComponents = to.GetComponents<Component>();
+            var sourceOccurrences = new Dictionary<Type, int>();
+            foreach (Component source in from.GetComponents<Component>())
+            {
+                if (source == null || source is Transform)
+                {
+                    continue;
+                }
+
+                Type type = source.GetType();
+                sourceOccurrences.TryGetValue(type, out int occurrence);
+                sourceOccurrences[type] = occurrence + 1;
+                Component target = FindComponentOccurrence(destinationComponents, type, occurrence);
+                copies.Add((source, to, target, occurrence));
+            }
 
             if (!recursive)
             {
                 return;
             }
 
-            int childCount = Mathf.Min(from.transform.childCount, to.transform.childCount);
-
-            for (int i = 0; i < childCount; i++)
+            Dictionary<string, Transform> sourceChildren = GetChildMatches(from.transform);
+            Dictionary<string, Transform> targetChildren = GetChildMatches(to.transform);
+            foreach (var child in sourceChildren)
             {
-                GameObject fromChild = from.transform.GetChild(i).gameObject;
-                GameObject toChild = to.transform.GetChild(i).gameObject;
-
-                CopyComponentsRecursive(fromChild, toChild, true);
-            }
-        }
-
-        private void CopyComponents(GameObject from, GameObject to)
-        {
-            var fromComponents = from.GetComponents<Component>();
-
-            foreach (Component fromComp in fromComponents)
-            {
-                if (fromComp is Transform)
+                if (!targetChildren.TryGetValue(child.Key, out Transform target))
                 {
                     continue;
                 }
 
-                Type type = fromComp.GetType();
-                Component toComp = to.GetComponent(type);
+                if (child.Value == null || target == null)
+                {
+                    Debug.LogWarning($"Skipped child '{child.Key}' between '{from.name}' and '{to.name}' because its name is repeated among siblings.", to);
+                    continue;
+                }
 
-                if (toComp == null)
-                {
-                    UnityEditorInternal.ComponentUtility.CopyComponent(fromComp);
-                    UnityEditorInternal.ComponentUtility.PasteComponentAsNew(to);
-                }
-                else
-                {
-                    CopySerializedValues(fromComp, toComp);
-                }
+                PlanCopies(child.Value.gameObject, target.gameObject, true, copies);
             }
         }
 
-        private void CopySerializedValues(Component source, Component target)
+        private static Dictionary<string, Transform> GetChildMatches(Transform parent)
+        {
+            var children = new Dictionary<string, Transform>(StringComparer.Ordinal);
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                Transform child = parent.GetChild(i);
+                if (!children.TryAdd(child.name, child))
+                {
+                    children[child.name] = null;
+                }
+            }
+
+            return children;
+        }
+
+        private static Component FindComponentOccurrence(Component[] components, Type type, int occurrence)
+        {
+            foreach (Component component in components)
+            {
+                if (component == null || component.GetType() != type)
+                {
+                    continue;
+                }
+
+                if (occurrence-- == 0)
+                {
+                    return component;
+                }
+            }
+
+            return null;
+        }
+
+        private static void CopySerializedValues(Component source, Component target)
         {
             SerializedObject srcObject = new SerializedObject(source);
             SerializedObject dstObject = new SerializedObject(target);

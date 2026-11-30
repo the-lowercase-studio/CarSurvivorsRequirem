@@ -10,9 +10,24 @@ namespace Assets.Scripts.Settings
 
         public void Awake()
         {
-            foreach (var settingLoader in _settingLoaders)
+            foreach (ISettingLoader settingLoader in _settingLoaders)
             {
-                settingLoader.Load();
+                if (settingLoader is not AudioVolumeSetting)
+                {
+                    settingLoader.Load();
+                }
+            }
+        }
+
+        private void Start()
+        {
+            // Unity permits setting exposed mixer parameters from Start onward.
+            foreach (ISettingLoader settingLoader in _settingLoaders)
+            {
+                if (settingLoader is AudioVolumeSetting)
+                {
+                    settingLoader.Load();
+                }
             }
         }
     }

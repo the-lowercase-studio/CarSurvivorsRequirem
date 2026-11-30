@@ -99,7 +99,7 @@ namespace Assets.Tests.PlayMode
                 movingGrid);
 
             GameObject zombiePrefab = PlayModeTestHarness.LoadEditorAsset<GameObject>(STANDING_ZOMBIE_PREFAB_PATH);
-            GameObject zombieGo = _harness.InstantiateTrackedPrefab(
+            GameObject zombieGo = _harness.InstantiateTrackedProductionPrefab(
                 zombiePrefab,
                 new Vector3(1f, 0f, 0.2f),
                 Quaternion.identity,
@@ -141,7 +141,7 @@ namespace Assets.Tests.PlayMode
                 expSpawner);
 
             GameObject zombiePrefab = PlayModeTestHarness.LoadEditorAsset<GameObject>(STANDING_ZOMBIE_PREFAB_PATH);
-            GameObject zombieGo = _harness.InstantiateTrackedPrefab(
+            GameObject zombieGo = _harness.InstantiateTrackedProductionPrefab(
                 zombiePrefab,
                 Vector3.zero,
                 Quaternion.identity,
@@ -188,7 +188,7 @@ namespace Assets.Tests.PlayMode
                 expSpawner);
 
             GameObject barrelPrefab = PlayModeTestHarness.LoadEditorAsset<GameObject>(BARREL_ENEMY_PREFAB_PATH);
-            GameObject barrelGo = _harness.InstantiateTrackedPrefab(
+            GameObject barrelGo = _harness.InstantiateTrackedProductionPrefab(
                 barrelPrefab,
                 new Vector3(0f, 0.5f, 0f),
                 Quaternion.identity,

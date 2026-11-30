@@ -20,7 +20,8 @@ namespace Assets.Scripts.Navigation.GridSystem
             Camera camera,
             int maxEnemiesPerCell,
             bool requireHiddenFromCamera,
-            out Vector3 position)
+            out Vector3 position,
+            int reservedEnemyCount = 0)
         {
             position = default;
             if (cell == null || !CellStatusDescriber.IsWalkable(cell)
@@ -31,7 +32,9 @@ namespace Assets.Scripts.Navigation.GridSystem
                 return false;
             }
 
-            return maxEnemiesPerCell <= 0 || GetEnemyCountOnCell(cell, grid.CellSize, maxEnemiesPerCell) < maxEnemiesPerCell;
+            return maxEnemiesPerCell <= 0
+                || (reservedEnemyCount < maxEnemiesPerCell
+                    && GetEnemyCountOnCell(cell, grid.CellSize, maxEnemiesPerCell) < maxEnemiesPerCell - reservedEnemyCount);
         }
 
         public static bool ContainsCell(Grid grid, Cell cell)
@@ -96,22 +99,36 @@ namespace Assets.Scripts.Navigation.GridSystem
             int count,
             int outerSpawnBufferCells,
             int maxEnemiesPerCell,
-            bool includeRemainingCandidates = false)
+            bool includeRemainingCandidates = false,
+            IReadOnlyDictionary<Cell, int> reservedEnemySlots = null)
         {
-            List<Cell> cells = new List<Cell>();
-            int currentBuffer = outerSpawnBufferCells;
-            int maxBuffer = Mathf.Max(worldGrid.Width, worldGrid.Height);
-            int lastCount = -1;
-
-            while (cells.Count < count && currentBuffer <= maxBuffer)
+            if (count <= 0 || !TryGetPlayerChunkBounds(playerChunk, out RectInt chunkBounds))
             {
-                FillWalkableCellsOutsidePlayerChunk(worldGrid, playerChunk, camera, currentBuffer, maxEnemiesPerCell, cells);
-                if (cells.Count >= count || cells.Count == lastCount)
+                yield break;
+            }
+
+            List<Cell> cells = new List<Cell>();
+            int maxBuffer = Mathf.Max(worldGrid.Width, worldGrid.Height);
+            int currentBuffer = Mathf.Clamp(outerSpawnBufferCells, 0, maxBuffer);
+            RectInt scannedBounds = chunkBounds;
+
+            while (true)
+            {
+                RectInt outerBounds = GetWorldClippedBounds(worldGrid, chunkBounds, currentBuffer);
+                AppendWalkableCellsOutsideBounds(worldGrid, camera, outerBounds, scannedBounds,
+                    maxEnemiesPerCell, reservedEnemySlots, cells);
+                if (cells.Count >= count || (outerBounds.width == worldGrid.Width && outerBounds.height == worldGrid.Height))
                 {
                     break;
                 }
-                lastCount = cells.Count;
-                currentBuffer += 4;
+
+                if (currentBuffer == maxBuffer)
+                {
+                    break;
+                }
+
+                scannedBounds = outerBounds;
+                currentBuffer = Mathf.Min(currentBuffer + 4, maxBuffer);
             }
 
             Shuffle(cells);
@@ -155,9 +172,10 @@ namespace Assets.Scripts.Navigation.GridSystem
                 && GroundSupportQuery.TryGetSupportedPosition(cell.WorldPos, out _);
         }
 
-        private static void AddCellOccupancySlots(Cell cell, float cellSize, int maxEnemiesPerCell, List<Cell> results)
+        private static void AddCellOccupancySlots(
+            Cell cell, float cellSize, int maxEnemiesPerCell, List<Cell> results, int reservedEnemyCount = 0)
         {
-            int currentEnemies = GetEnemyCountOnCell(cell, cellSize, maxEnemiesPerCell);
+            int currentEnemies = GetEnemyCountOnCell(cell, cellSize, maxEnemiesPerCell) + reservedEnemyCount;
             int slots = maxEnemiesPerCell > 0 ? Mathf.Max(0, maxEnemiesPerCell - currentEnemies) : 1;
             for (int i = 0; i < slots; i++)
             {
@@ -174,43 +192,71 @@ namespace Assets.Scripts.Navigation.GridSystem
             List<Cell> results)
         {
             results.Clear();
-
-            Cell centerCell = playerChunk.Cells[playerChunk.Width / 2, playerChunk.Height / 2];
-            if (centerCell == null)
+            if (!TryGetPlayerChunkBounds(playerChunk, out RectInt chunkBounds))
             {
                 return;
             }
 
-            Vector2Int centerGridPos = centerCell.WorldGridPos;
-            int halfWidth = playerChunk.Width / 2;
-            int halfHeight = playerChunk.Height / 2;
+            int buffer = Mathf.Clamp(outerSpawnBufferCells, 0, Mathf.Max(worldGrid.Width, worldGrid.Height));
+            RectInt outerBounds = GetWorldClippedBounds(worldGrid, chunkBounds, buffer);
+            AppendWalkableCellsOutsideBounds(worldGrid, camera, outerBounds, chunkBounds, maxEnemiesPerCell, null, results);
+        }
 
-            int chunkMinX = centerGridPos.x - halfWidth;
-            int chunkMaxX = chunkMinX + playerChunk.Width - 1;
-            int chunkMinY = centerGridPos.y - halfHeight;
-            int chunkMaxY = chunkMinY + playerChunk.Height - 1;
-
-            int minX = Mathf.Max(0, chunkMinX - outerSpawnBufferCells);
-            int maxX = Mathf.Min(worldGrid.Width - 1, chunkMaxX + outerSpawnBufferCells);
-            int minY = Mathf.Max(0, chunkMinY - outerSpawnBufferCells);
-            int maxY = Mathf.Min(worldGrid.Height - 1, chunkMaxY + outerSpawnBufferCells);
-
-            Cell[,] cells = worldGrid.Cells;
-            float cellSize = worldGrid.CellSize;
-
-            for (int x = minX; x <= maxX; x++)
+        private static bool TryGetPlayerChunkBounds(Grid playerChunk, out RectInt bounds)
+        {
+            bounds = default;
+            if (playerChunk.Width == 0 || playerChunk.Height == 0)
             {
-                for (int y = minY; y <= maxY; y++)
+                return false;
+            }
+
+            Cell centerCell = playerChunk.Cells[playerChunk.Width / 2, playerChunk.Height / 2];
+            if (centerCell == null)
+            {
+                return false;
+            }
+
+            bounds = new RectInt(
+                centerCell.WorldGridPos.x - playerChunk.Width / 2,
+                centerCell.WorldGridPos.y - playerChunk.Height / 2,
+                playerChunk.Width,
+                playerChunk.Height);
+            return true;
+        }
+
+        private static RectInt GetWorldClippedBounds(Grid worldGrid, RectInt bounds, int buffer)
+        {
+            int minX = Mathf.Max(0, bounds.xMin - buffer);
+            int maxX = Mathf.Min(worldGrid.Width, bounds.xMax + buffer);
+            int minY = Mathf.Max(0, bounds.yMin - buffer);
+            int maxY = Mathf.Min(worldGrid.Height, bounds.yMax + buffer);
+            return new RectInt(minX, minY, maxX - minX, maxY - minY);
+        }
+
+        private static void AppendWalkableCellsOutsideBounds(
+            Grid worldGrid,
+            Camera camera,
+            RectInt searchBounds,
+            RectInt excludedBounds,
+            int maxEnemiesPerCell,
+            IReadOnlyDictionary<Cell, int> reservedEnemySlots,
+            List<Cell> results)
+        {
+            for (int x = searchBounds.xMin; x < searchBounds.xMax; x++)
+            {
+                for (int y = searchBounds.yMin; y < searchBounds.yMax; y++)
                 {
-                    if (x >= chunkMinX && x <= chunkMaxX && y >= chunkMinY && y <= chunkMaxY)
+                    if (excludedBounds.Contains(new Vector2Int(x, y)))
                     {
                         continue;
                     }
 
-                    Cell cell = cells[x, y];
+                    Cell cell = worldGrid.Cells[x, y];
                     if (IsCellCandidateForPlacement(cell, camera, requireHiddenFromCamera: true))
                     {
-                        AddCellOccupancySlots(cell, cellSize, maxEnemiesPerCell, results);
+                        int reserved = 0;
+                        reservedEnemySlots?.TryGetValue(cell, out reserved);
+                        AddCellOccupancySlots(cell, worldGrid.CellSize, maxEnemiesPerCell, results, reserved);
                     }
                 }
             }

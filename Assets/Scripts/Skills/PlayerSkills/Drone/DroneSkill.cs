@@ -112,17 +112,21 @@ namespace Assets.Scripts.Skills.PlayerSkills.Drone
 
         public void StepDrones(float scaledDeltaTime)
         {
-            if (!_isSkillInitialized || _isPlayerDead || scaledDeltaTime <= 0f)
+            if (!_isSkillInitialized || _isPlayerDead || scaledDeltaTime <= 0f || !float.IsFinite(scaledDeltaTime))
             {
                 return;
             }
 
             Vector3 playerPosition = GetPlayerPosition();
 
-            _targetEvalTimer -= scaledDeltaTime;
+            if (_targetEvalTimer > 0f)
+            {
+                _targetEvalTimer -= scaledDeltaTime;
+            }
             if (_targetEvalTimer <= 0f)
             {
-                _targetEvalTimer = DroneConstants.TARGET_EVALUATION_INTERVAL;
+                float interval = DroneConstants.TARGET_EVALUATION_INTERVAL;
+                _targetEvalTimer = interval + _targetEvalTimer % interval;
                 _targetCoordinator.ResolveTargets(
                     _spawnedDrones,
                     playerPosition,

@@ -123,6 +123,7 @@ namespace Assets.Scripts.Editor.Tests
         [Test]
         public void Start_DecreaseFactorResolution_UsesTierOverrideThenSceneFallbackThenDefaultRange()
         {
+            CreateFloorCollider(TEST_ORIGIN + new Vector3(7f, -0.5f, 7f), new Vector3(20f, 1f, 20f));
             // Arrange — Case 1: Tier entries + Tier decrease factor (10, 10) override scene (1, 1)
             EnemySpawnInfo tierEntryA = CreateEnemySpawnInfo("TierA", 4, 100f, 100f);
             EnemySpawnInfo tierEntryB = CreateEnemySpawnInfo("TierB", 4, 0f, 100f);
@@ -173,9 +174,9 @@ namespace Assets.Scripts.Editor.Tests
                 out _);
 
             // Act
-            tierSpawner.SpawnAtRandomGridPos(0);
-            sceneSpawner.SpawnAtRandomGridPos(0);
-            defaultSpawner.SpawnAtRandomGridPos(0);
+            Assert.AreEqual(1, tierSpawner.SpawnWave(1));
+            Assert.AreEqual(1, sceneSpawner.SpawnWave(1));
+            Assert.AreEqual(1, defaultSpawner.SpawnWave(1));
 
             // Assert
             Assert.AreEqual(90f, tierSpawner.EnemyConfigs[0].SpawnChanceInfo.SpawnChance, TOLERANCE);
@@ -250,7 +251,7 @@ namespace Assets.Scripts.Editor.Tests
         }
 
         [Test]
-        public void SpawnAtRandomGridPos_RedistributesOncePerCallEvenWhenCountIsZero()
+        public void SpawnWave_RedistributesOnceOnlyWhenEnemiesSpawn()
         {
             // Arrange
             WorldAndChunkHarness grid = CreateWorldAndChunkHarness();
@@ -270,14 +271,14 @@ namespace Assets.Scripts.Editor.Tests
                 callStart: true,
                 out _);
 
-            // Act — Batch of 3 enemies triggers redistribution once (100 -> 90 / 10); count 0 also triggers once (90 -> 80 / 20)
-            spawner.SpawnAtRandomGridPos(3);
+            // A successful batch redistributes once. An empty batch keeps the resulting weights.
+            Assert.AreEqual(3, spawner.SpawnWave(3));
             Assert.AreEqual(90f, spawner.EnemyConfigs[0].SpawnChanceInfo.SpawnChance, TOLERANCE);
             Assert.AreEqual(10f, spawner.EnemyConfigs[1].SpawnChanceInfo.SpawnChance, TOLERANCE);
 
-            spawner.SpawnAtRandomGridPos(0);
-            Assert.AreEqual(80f, spawner.EnemyConfigs[0].SpawnChanceInfo.SpawnChance, TOLERANCE);
-            Assert.AreEqual(20f, spawner.EnemyConfigs[1].SpawnChanceInfo.SpawnChance, TOLERANCE);
+            Assert.AreEqual(0, spawner.SpawnWave(0));
+            Assert.AreEqual(90f, spawner.EnemyConfigs[0].SpawnChanceInfo.SpawnChance, TOLERANCE);
+            Assert.AreEqual(10f, spawner.EnemyConfigs[1].SpawnChanceInfo.SpawnChance, TOLERANCE);
         }
 
         [Test]

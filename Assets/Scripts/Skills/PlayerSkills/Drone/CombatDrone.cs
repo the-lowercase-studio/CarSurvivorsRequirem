@@ -298,7 +298,7 @@ namespace Assets.Scripts.Skills.PlayerSkills.Drone
 
         public void StepDrone(float scaledDeltaTime, Vector3 playerPosition)
         {
-            if (!_isInitialized || _isShutDown || scaledDeltaTime <= 0f)
+            if (!_isInitialized || _isShutDown || scaledDeltaTime <= 0f || !float.IsFinite(scaledDeltaTime))
             {
                 return;
             }
@@ -314,6 +314,9 @@ namespace Assets.Scripts.Skills.PlayerSkills.Drone
                 return;
             }
 
+            float shotOvershoot = _shotTimer > 0f && _state == DroneState.OrbitingAndFiring
+                ? Mathf.Max(0f, scaledDeltaTime - _shotTimer)
+                : 0f;
             _shotTimer = Mathf.Max(0f, _shotTimer - scaledDeltaTime);
             _postKillRetargetTimer = Mathf.Max(0f, _postKillRetargetTimer - scaledDeltaTime);
             _orbitFlipCooldownTimer = Mathf.Max(0f, _orbitFlipCooldownTimer - scaledDeltaTime);
@@ -363,7 +366,7 @@ namespace Assets.Scripts.Skills.PlayerSkills.Drone
             else
             {
                 _state = DroneState.OrbitingAndFiring;
-                StepOrbitingAndFiring(scaledDeltaTime, targetCenter, effectiveOrbitRadius);
+                StepOrbitingAndFiring(scaledDeltaTime, targetCenter, effectiveOrbitRadius, shotOvershoot);
             }
         }
 
@@ -451,7 +454,7 @@ namespace Assets.Scripts.Skills.PlayerSkills.Drone
             RotateTowardPosition(targetCenter, scaledDeltaTime);
         }
 
-        private void StepOrbitingAndFiring(float scaledDeltaTime, Vector3 targetCenter, float effectiveOrbitRadius)
+        private void StepOrbitingAndFiring(float scaledDeltaTime, Vector3 targetCenter, float effectiveOrbitRadius, float shotOvershoot)
         {
             float angularSpeed = _config.CombatOrbitSpeed / effectiveOrbitRadius;
             _orbitAngle += _orbitDirection * angularSpeed * scaledDeltaTime;
@@ -468,7 +471,7 @@ namespace Assets.Scripts.Skills.PlayerSkills.Drone
 
             if (_shotTimer <= 0f)
             {
-                TryFireAtCurrentTarget();
+                TryFireAtCurrentTarget(shotOvershoot);
             }
         }
 
@@ -517,7 +520,7 @@ namespace Assets.Scripts.Skills.PlayerSkills.Drone
             }
         }
 
-        private void TryFireAtCurrentTarget()
+        private void TryFireAtCurrentTarget(float shotOvershoot)
         {
             Vector3 gunTipPos = GunTipPosition;
             Vector3 aimPoint = _currentTarget.GetAimPoint();
@@ -535,7 +538,8 @@ namespace Assets.Scripts.Skills.PlayerSkills.Drone
                 return;
             }
 
-            _shotTimer = Mathf.Max(0.01f, _config.ShotDelay.Value);
+            float interval = Mathf.Max(0.01f, _config.ShotDelay.Value);
+            _shotTimer = interval - shotOvershoot % interval;
 
             if (distance >= DroneConstants.MIN_TRACER_SPAWN_DISTANCE)
             {

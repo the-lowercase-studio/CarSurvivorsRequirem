@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
+using Assets.Scripts.ReflexDI;
 using DG.Tweening;
 using NUnit.Framework;
 using Reflex.Core;
@@ -84,6 +85,11 @@ namespace Assets.Tests.PlayMode
             {
                 UnityEngine.Object.DestroyImmediate(stagingParent);
             }
+        }
+
+        public GameObject InstantiateTrackedProductionPrefab(GameObject prefab, Vector3 position, Quaternion rotation, Container container)
+        {
+            return TrackObject(ReflexPrefabInstantiator.InstantiateInjectedObject(prefab, position, rotation, null, container));
         }
 
         public Container BuildContainer(Action<ContainerBuilder> configure)

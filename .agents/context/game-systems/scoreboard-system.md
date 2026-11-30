@@ -58,8 +58,8 @@ It is not responsible for measuring elapsed gameplay time, deciding when the pla
     - DIED_STATUS_LABEL = "DIED"
 - Runtime flow:
   1. ProjectInstaller registers StoredScoreBoard, ScoreBoardNewScoreSaver as IScoreBoardNewScoreSaver, and ScoreBoardBestScoreGetter as IScoreBoardBestScoreGetter as project-level singletons.
-  2. On player death, PlayerDeathPresenter.EnableDeathScreen calls IScoreBoardNewScoreSaver.Save(_timerPresenter.TimerValue, hasSurvived: false), then checks IScoreBoardBestScoreGetter.TryGetBestTime(hasSurvived: false, out uint bestTime) && bestTime == _timerPresenter.TimerValue to append "(New Best!)" to the "Time Alive:" label.
-  3. On final-tier portal completion, DemoThankYouPresenter.EnableThankYouScreen calls IScoreBoardNewScoreSaver.Save(_timerPresenter.TimerValue, hasSurvived: true), then checks IScoreBoardBestScoreGetter.TryGetBestTime(hasSurvived: true, out uint bestTime) && bestTime == _timerPresenter.TimerValue to append "(New Best!)" to the "Completion Time:" label.
+  2. PlayerDeathPresenter compares Time Alive against the stored died best before saving the died record. The first result or a strictly longer time earns the New Best marker.
+  3. DemoThankYouPresenter compares Completion Time against the stored survived best before saving the survived record. The first result or a strictly shorter time earns the New Best marker. A tie in either category leaves the marker absent.
   4. When the Main Menu ScoreBoard panel is enabled, ScoreBoardPresenter reads stored ScoreBoardRecord entries, sorts them via ScoreBoardNewScoreSaver.CompareRecords, and populates rank, formatted time, and SURVIVED / DIED status on each instantiated ScoreBoardEntry.
 
 ## Rules and Invariants
@@ -70,7 +70,7 @@ It is not responsible for measuring elapsed gameplay time, deciding when the pla
     2. Among records with HasSurvived == true, shorter TimeSeconds rank higher (ascending speedrun clear time).
     3. Among records with HasSurvived == false, longer TimeSeconds rank higher (descending survival duration).
   - Stored scoreboard records must never exceed ScoreBoardConstants.MAX_SAVED_SCORES_COUNT (6); StoredScoreBoard.SaveValue throws ArgumentException if given more than 6 entries.
-  - Duplicate records with identical (TimeSeconds, HasSurvived) are deduplicated by ContainsRecord so identical scores do not consume multiple leaderboard slots, while the same TimeSeconds with different HasSurvived values are treated as distinct records.
+  - InsertAndSort rejects duplicate (TimeSeconds, HasSurvived) pairs. The same time in different outcomes remains distinct. Best-time queries filter retained entries by outcome.
   - Legacy JSON arrays containing raw integer elements under the "ScoreBoard" key must continue to migrate cleanly to ScoreBoardRecord(timeSeconds, hasSurvived: false) via StoredScoreBoard.ParseRecords.
   - Score saving in PlayerDeathPresenter and DemoThankYouPresenter must execute before calling TryGetBestTime so a newly saved best time is recognized immediately.
   - ScoreBoardEntry.Awake() must fail fast with InvalidOperationException if _orderNumberText, _scoreText, or _statusText is unassigned.
@@ -94,7 +94,7 @@ It is not responsible for measuring elapsed gameplay time, deciding when the pla
 - Testing implications:
   - Compile after C# edits with dotnet build CarSurvivors.Runtime.csproj -p:BuildProjectReferences=false and dotnet build CarSurvivors.Editor.Tests.csproj -p:BuildProjectReferences=false.
   - Existing EditMode unit tests (run only on explicit user request or git-commit): Assets/Scripts/Editor/Tests/ScoreBoardDualSortTests.cs covering dual sorting (SURVIVED ascending above DIED descending), 6-entry trimming, worst-record rejection and deduplication, legacy uint JSON array migration, and outcome-specific TryGetBestTime lookups.
-  - Manual UI validation in MainMenu and RuinedBloodCity for row instantiation, SURVIVED/DIED status styling, and "(New Best!)" messaging on both PlayerDeathPresenter and DemoThankYouPresenter.
+  - Manual UI validation in MainMenu and RuinedBloodCity for row instantiation, SURVIVED/DIED status styling, and New Best messaging for first records, strict improvements and ties on both terminal screens.
 
 ## Integration Notes
 

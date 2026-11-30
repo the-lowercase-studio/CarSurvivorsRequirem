@@ -57,7 +57,7 @@ namespace Assets.Scripts.PowerUps.Nuke
             }
         }
 
-        private void Start()
+        private void OnEnable()
         {
             if (_collectibleDropNotifier != null)
             {
@@ -78,23 +78,18 @@ namespace Assets.Scripts.PowerUps.Nuke
 
         private void OnDisable()
         {
-            _isPendingExecution = false;
-            KillPresentation();
-        }
-
-        private void OnDestroy()
-        {
             if (_collectibleDropNotifier != null)
             {
                 _collectibleDropNotifier.OnPowerUpCollected -= HandlePowerUpCollected;
             }
 
+            _isPendingExecution = false;
             KillPresentation();
         }
 
         private void HandlePowerUpCollected(PowerUpType powerUpType)
         {
-            if (powerUpType == PowerUpType.Nuke)
+            if (isActiveAndEnabled && powerUpType == PowerUpType.Nuke)
             {
                 _isPendingExecution = true;
             }

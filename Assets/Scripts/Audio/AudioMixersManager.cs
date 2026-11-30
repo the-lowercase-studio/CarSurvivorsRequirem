@@ -15,7 +15,10 @@ namespace Assets.Scripts.Audio
 
         public void SetMixerVolume(string mixerName = AudioConstants.DEFAULT_MIXER_NAME, float volume = AudioConstants.DEFAULT_VOLUME)
         {
-            _mainAudioMixer.SetFloat(AudioConstants.VOLUME_PARAMETER_NAME, volume);
+            if (!_mainAudioMixer.SetFloat(AudioConstants.VOLUME_PARAMETER_NAME, volume))
+            {
+                Debug.LogError($"[{nameof(AudioMixersManager)}] Could not set '{AudioConstants.VOLUME_PARAMETER_NAME}' on mixer '{_mainAudioMixer.name}'.", this);
+            }
         }
     }
 }

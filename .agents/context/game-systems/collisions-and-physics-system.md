@@ -54,7 +54,7 @@ It is not responsible for:
   - EntityLayers caches individual masks for Enemy, Boss, Player, and Drone. Enemies combines Enemy and Boss. PlayerAndAllies combines Player and Drone. All includes all four.
   - TerrainLayers caches Impassable, Rough (RoughTerrain), and Ground. Walkable combines Ground and RoughTerrain. All also includes Impassable.
   - EnemyCollisionsController polls Physics.OverlapSphereNonAlloc against PlayerAndAllies with QueryTriggerInteraction.Collide and a 32-entry buffer. It skips materializing enemies and filters its own trigger colliders. The existing OnCollisionWithPlayer event reports both player and drone contacts. Listeners check whether the collider is eligible for an attack.
-  - `DeathVolume`: `MonoBehaviour` with `[RequireComponent(typeof(BoxCollider))]`. On `OnTriggerEnter`, checks if entering object implements `IDeathVolumeRecoverable` (for bosses), `IDamageable` to call `TakeFullHpDamage()`, or `IPoolable` to call `ReturnToPool()`.
+  - DeathVolume checks capabilities on the entering collider's own object. It requests IDeathVolumeRecoverable first, otherwise applies IDamageable.TakeFullHpDamage, otherwise calls IPoolable.ReturnToPool. Hit-position damage helpers use parent lookup separately for child hurtboxes.
   - Contact & Trigger Mechanics:
     - `SawBlade`: Rotating skill collider triggering `IDamageable.TakeDamage` (and `IPositionalDamageable`) on contact with enemy entities.
     - `Landmine`: Trap trigger invoking explosion damage on nearby entities when stepped on.
@@ -69,7 +69,7 @@ It is not responsible for:
 - Critical behavior rules:
   - Keep layer names in LayerMaskConstants aligned with ProjectSettings/TagManager.asset. EXP, skill crates, power-up pickups, and stage portals use EntityLayers.Player. Contact and area queries that include drone hurtboxes must include the Drone layer and admit triggers.
   - EnemyCollisionsController filters its cached child triggers before dispatching contacts.
-  - `DeathVolume` MUST be attached to a GameObject containing a `BoxCollider` configured as a trigger (`isTrigger = true`).
+  - Author DeathVolume's BoxCollider as a trigger. For multi-collider entities, verify the collider that enters the volume exposes the intended local recovery, damage, or pool capability.
 - Ordering or sequencing guarantees:
   - `EnemyCollisionsController` uses `InvokeRepeating` starting at `0f` with an interval of `_collisionCheckDelay` (default 0.05s).
   - Physics trigger events (`OnTriggerEnter`) fire during Unity's internal physics simulation step prior to `Update`.
@@ -97,7 +97,7 @@ It is not responsible for:
 - Downstream consumers:
   - `EnemyAttackController` (listens to `OnCollisionWithPlayer` from `ICollisionsController`).
   - `GridSystem` & `FlowFieldSystem` (query `TerrainLayers` for obstacle and path cost evaluation).
-  - `HealthSystem` (`IDamageable` interface implementation).
+  - Health owns health state and events. Enemy, player damage handler and boss components implement damage reception. Keep owner resolution and attack-level hit deduplication with the emitting attack.
   - `PoolingSystem` (`IPoolable` interface implementation).
 - Cross-system coupling risks:
   - Renaming or deleting physics layers in Unity Editor without updating `EntityLayers`/`TerrainLayers` will cause `LayerMask.GetMask` to return 0 (empty mask), silently disabling collision filtering across combat, spawning, and navigation.

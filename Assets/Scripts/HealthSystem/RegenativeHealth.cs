@@ -1,4 +1,5 @@
 using System;
+using Assets.Scripts.HealthSystem.Constants;
 using UnityEngine;
 
 namespace Assets.Scripts.HealthSystem
@@ -40,7 +41,7 @@ namespace Assets.Scripts.HealthSystem
                 return;
             }
 
-            if (CurrentHealth < MaxHealth && MaxRegenerationAmount > 0 && StartRegenerationDelay > 0)
+            if (CanRegenerate())
             {
                 RegenerationProcess(deltaTime);
             }
@@ -81,18 +82,36 @@ namespace Assets.Scripts.HealthSystem
 
         private void RegenerationProcess(float deltaTime)
         {
-            if (CurrentRegenerationDelay > 0)
+            CurrentRegenerationDelay -= deltaTime;
+            for (int tick = 0; tick < HealthConstants.MAX_REGENERATION_TICKS_PER_UPDATE && CurrentRegenerationDelay <= 0f; tick++)
             {
-                CurrentRegenerationDelay -= deltaTime;
-            }
-            else
-            {
-                if (CurrentHealth > 0)
+                float remainingDelay = CurrentRegenerationDelay;
+                IncreaseHealth(MaxRegenerationAmount);
+                if (!isActiveAndEnabled || CurrentRegenerationDelay != remainingDelay)
                 {
-                    IncreaseHealth(MaxRegenerationAmount);
-                    CurrentRegenerationDelay = StartRegenerationDelay;
+                    return;
                 }
+
+                CurrentRegenerationDelay = StartRegenerationDelay;
+                if (!CanRegenerate())
+                {
+                    return;
+                }
+
+                CurrentRegenerationDelay += remainingDelay;
             }
+
+            if (CurrentRegenerationDelay <= 0f)
+            {
+                CurrentRegenerationDelay = StartRegenerationDelay + CurrentRegenerationDelay % StartRegenerationDelay;
+            }
+        }
+
+        private bool CanRegenerate()
+        {
+            return isActiveAndEnabled && CurrentHealth > 0f && CurrentHealth < MaxHealth
+                && MaxRegenerationAmount > 0f && float.IsFinite(MaxRegenerationAmount)
+                && StartRegenerationDelay > 0f && float.IsFinite(StartRegenerationDelay);
         }
     }
 }
