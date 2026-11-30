@@ -55,9 +55,6 @@ namespace Assets.Scripts.Editor.Tests
             Assert.AreEqual(0, harness.EnemySpawner.SpawnCounts.Count);
 
             harness.WaveManager.AdvanceWaves(0.25f);
-            Assert.AreEqual(0, harness.EnemySpawner.SpawnCounts.Count);
-
-            harness.WaveManager.AdvanceWaves(0.0625f);
             Assert.AreEqual(1, harness.EnemySpawner.SpawnCounts.Count);
             Assert.AreEqual(4, harness.EnemySpawner.SpawnCounts[0]);
 
@@ -66,7 +63,6 @@ namespace Assets.Scripts.Editor.Tests
             Assert.AreEqual(1, harness.EnemySpawner.SpawnCounts.Count);
 
             harness.WaveManager.AdvanceWaves(0.25f);
-            harness.WaveManager.AdvanceWaves(0.0625f);
             Assert.AreEqual(2, harness.EnemySpawner.SpawnCounts.Count);
             Assert.AreEqual(5, harness.EnemySpawner.SpawnCounts[1]);
         }
@@ -475,7 +471,6 @@ namespace Assets.Scripts.Editor.Tests
         private static void AdvanceDelayAndTrigger(WaveManager waveManager, float exactDelay)
         {
             waveManager.AdvanceWaves(exactDelay);
-            waveManager.AdvanceWaves(0.0625f);
         }
 
         private static void AdvanceWavesRepeated(WaveManager waveManager, float delayStep, int waveCount)

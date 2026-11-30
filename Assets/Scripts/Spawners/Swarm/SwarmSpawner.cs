@@ -200,12 +200,14 @@ namespace Assets.Scripts.Spawners.Swarm
         {
             _swarmNotificationPresenter.ShowOngoing();
 
-            _ticksTotal = Mathf.Max(1, Mathf.RoundToInt(_swarmDuration / _spawnTickInterval));
+            _ticksTotal = _spawnTickInterval > 0f
+                ? Mathf.Max(1, Mathf.RoundToInt(_swarmDuration / _spawnTickInterval))
+                : 1;
             _spawnedInSwarm = 0;
             _currentTickIndex = 0;
             _phase = SwarmPhase.Spawning;
 
-            ExecutePendingTicks();
+            ExecuteSpawnBatch();
         }
 
         private void StepSpawningPhase(float deltaTime)
@@ -213,37 +215,34 @@ namespace Assets.Scripts.Spawners.Swarm
             _tickWaitTimer -= deltaTime;
             if (_tickWaitTimer <= 0f)
             {
-                ExecutePendingTicks();
+                ExecuteSpawnBatch();
             }
         }
 
-        private void ExecutePendingTicks()
+        private void ExecuteSpawnBatch()
         {
-            while (_currentTickIndex < _ticksTotal)
+            int targetCumulative = Mathf.RoundToInt((float)(_currentTickIndex + 1) / _ticksTotal * _activeTotalToSpawn);
+            int toSpawnThisTick = targetCumulative - _spawnedInSwarm;
+
+            if (toSpawnThisTick > 0)
             {
-                int targetCumulative = Mathf.RoundToInt((float)(_currentTickIndex + 1) / _ticksTotal * _activeTotalToSpawn);
-                int toSpawnThisTick = targetCumulative - _spawnedInSwarm;
-
-                if (toSpawnThisTick > 0)
+                _swarmEnemySpawner.SpawnSpecificEnemy(_activeEnemyInfo, toSpawnThisTick);
+                if (_phase != SwarmPhase.Spawning)
                 {
-                    _swarmEnemySpawner.SpawnSpecificEnemy(_activeEnemyInfo, toSpawnThisTick);
-                    _spawnedInSwarm += toSpawnThisTick;
-                }
-
-                _currentTickIndex++;
-
-                if (_currentTickIndex >= _ticksTotal)
-                {
-                    EndSwarm();
                     return;
                 }
-
-                if (_spawnTickInterval > 0f)
-                {
-                    _tickWaitTimer = _spawnTickInterval;
-                    return;
-                }
+                _spawnedInSwarm += toSpawnThisTick;
             }
+
+            _currentTickIndex++;
+            if (_currentTickIndex >= _ticksTotal)
+            {
+                EndSwarm();
+                return;
+            }
+
+            // Deliver at most one batch per update without dropping the remaining batches.
+            _tickWaitTimer += _spawnTickInterval;
         }
 
         private void EndSwarm()

@@ -84,13 +84,19 @@ namespace Assets.Scripts.Waves
             if (!canStartOnClear && _currentSpawnWaveDelay > 0f)
             {
                 _currentSpawnWaveDelay -= deltaTime;
-                return;
+                if (_currentSpawnWaveDelay > 0f)
+                {
+                    return;
+                }
             }
 
-            _currentSpawnWaveDelay = _effectiveWaveDelay;
+            // Excess time may shift the next timed wave, but cannot queue another spawn.
+            float overshoot = canStartOnClear ? 0f : -_currentSpawnWaveDelay % _effectiveWaveDelay;
+            _currentSpawnWaveDelay = _effectiveWaveDelay - overshoot;
             _isWaitingToRetry = _enemiesSpawner.SpawnWave(_maxEnemiesInWave) == 0;
             if (_isWaitingToRetry)
             {
+                _currentSpawnWaveDelay = _effectiveWaveDelay;
                 return;
             }
 

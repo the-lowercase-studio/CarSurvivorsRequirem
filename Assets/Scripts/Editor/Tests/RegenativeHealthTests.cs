@@ -52,7 +52,7 @@ namespace Assets.Scripts.Editor.Tests
         }
 
         [Test]
-        public void AdvanceRegeneration_CountsDownDelayThenHealsOnNextStepAndResetsDelay()
+        public void AdvanceRegeneration_HealsOnTheStepThatReachesTheDeadline()
         {
             // Arrange
             RegenativeHealth regen = CreateRegenativeHealth(DEFAULT_MAX_HEALTH, DEFAULT_REGEN_AMOUNT, DEFAULT_REGEN_DELAY, enable: true);
@@ -63,13 +63,8 @@ namespace Assets.Scripts.Editor.Tests
             Assert.AreEqual(0.25f, regen.CurrentRegenerationDelay, TOLERANCE);
             Assert.AreEqual(95f, regen.CurrentHealth, TOLERANCE);
 
-            // Act & Assert — Delay hits exact zero without healing on the same step
+            // Act & Assert — The interval has elapsed, so this step heals and starts the next interval.
             regen.AdvanceRegeneration(0.25f);
-            Assert.AreEqual(0f, regen.CurrentRegenerationDelay, TOLERANCE);
-            Assert.AreEqual(95f, regen.CurrentHealth, TOLERANCE);
-
-            // Act & Assert — Next step triggers +2 heal and resets delay to 1s
-            regen.AdvanceRegeneration(0.016f);
             Assert.AreEqual(97f, regen.CurrentHealth, TOLERANCE);
             Assert.AreEqual(1f, regen.CurrentRegenerationDelay, TOLERANCE);
         }
