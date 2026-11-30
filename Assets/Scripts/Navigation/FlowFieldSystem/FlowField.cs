@@ -233,7 +233,7 @@ namespace Assets.Scripts.Navigation.FlowFieldSystem
             return null;
         }
 
-        private static bool TryGetCellGridPosition(NavigationGrid grid, Cell cell, out Vector2Int position)
+        internal static bool TryGetCellGridPosition(NavigationGrid grid, Cell cell, out Vector2Int position)
         {
             if (cell == null || grid == null || grid.Cells == null)
             {

@@ -14,7 +14,6 @@ using Assets.Scripts.Player;
 using Assets.Scripts.PowerUps.Freeze;
 using Assets.Scripts.Spawners;
 using Assets.Scripts.Spawners.Enemies;
-using Assets.Scripts.Spawners.GridSpace;
 using Assets.Scripts.Spawners.Swarm;
 using Assets.Scripts.Spawners.WorldSpace;
 using Assets.Scripts.UI.HUD;
@@ -477,14 +476,17 @@ namespace Assets.Scripts.Editor.Tests
             Assert.IsTrue(spawnedEnemy.IsMaterializing);
 
             // Act — Spawner disables before VFX finishes
+            int completionCount = 0;
+            spawnedVfx.OnVFXFinished += delegate { completionCount++; };
             InvokeLifecycleMethod(spawner, "OnDisable");
             Assert.AreEqual(0u, spawner.CurrentlySpawnedObjectsCount);
             Assert.IsFalse(spawnedEnemy.IsMaterializing);
             Assert.IsFalse(spawnedEnemy.gameObject.activeSelf);
 
-            CompleteVfxPlaybackInEditMode(spawnedVfx);
+            InvokeLifecycleMethod(spawnedVfx, "OnAllParticlesFinished");
 
             // Assert
+            Assert.AreEqual(0, completionCount);
             Assert.AreEqual(0u, spawner.CurrentlySpawnedObjectsCount);
         }
 
@@ -522,7 +524,10 @@ namespace Assets.Scripts.Editor.Tests
             Assert.IsFalse(respawned.IsMaterializing);
 
             // Act — Stale VFX completes for the previous checkout token
-            CompleteVfxPlaybackInEditMode(staleVfx);
+            MethodInfo completionHandler = typeof(EnemiesSpawner).GetMethod(
+                "HandleSwarmVfxFinished", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(completionHandler);
+            completionHandler.Invoke(spawner, new object[] { staleVfx, EventArgs.Empty });
 
             // Assert
             Assert.AreEqual(1u, spawner.CurrentlySpawnedObjectsCount);
@@ -954,7 +959,7 @@ namespace Assets.Scripts.Editor.Tests
             SetPrivateField(typeof(SwarmSpawner), swarmSpawner, "_spawnTickInterval", 1f);
 
             ContainerBuilder builder = new ContainerBuilder().SetName("WaveSwarmIntegrationContainer");
-            builder.AddSingleton(waveSpawner, typeof(IOnRandomGridPosSpawner<EnemiesSpawner>));
+            builder.AddSingleton(waveSpawner, typeof(IEnemyWaveSpawner));
             builder.AddSingleton(waveManager, typeof(IWaveFreezer));
             builder.AddSingleton(swarmEnemySpawner, typeof(ISwarmEnemySpawner));
             builder.AddSingleton(presenter, typeof(ISwarmNotificationPresenter));
@@ -1269,22 +1274,18 @@ namespace Assets.Scripts.Editor.Tests
             }
         }
 
-        private sealed class FakeRandomWaveEnemySpawner : IOnRandomGridPosSpawner<EnemiesSpawner>
+        private sealed class FakeRandomWaveEnemySpawner : IEnemyWaveSpawner
         {
             public int SpawnCallsCount { get; private set; }
             public uint ActiveCount { get; set; }
             public uint CurrentlySpawnedObjectsCount { get { return ActiveCount; } }
 
-            public event EventHandler OnSpawnedEntityReleased
-            {
-                add { }
-                remove { }
-            }
-
-            public void SpawnAtRandomGridPos(int count = 1)
+            public int SpawnWave(int count)
             {
                 SpawnCallsCount++;
-                ActiveCount += (uint)Mathf.Max(0, count);
+                int spawned = Mathf.Max(0, count);
+                ActiveCount += (uint)spawned;
+                return spawned;
             }
         }
 

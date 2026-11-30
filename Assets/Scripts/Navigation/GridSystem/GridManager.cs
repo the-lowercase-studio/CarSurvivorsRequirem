@@ -64,8 +64,7 @@ namespace Assets.Scripts.Navigation.GridSystem
         {
             if (WorldGrid != null && WorldGrid.Cells != null && WorldGrid.Width > 0 && WorldGrid.Height > 0)
             {
-                Cell initialCenterCell = WorldGrid.Cells[WorldGrid.Width / 2, WorldGrid.Height / 2];
-                UpdateFlowField(WorldGrid, initialCenterCell.WorldPos);
+                _flowField.CreateCostField(WorldGrid);
             }
             else
             {
@@ -104,7 +103,10 @@ namespace Assets.Scripts.Navigation.GridSystem
                 destination += velocity.normalized * offsetDistance;
             }
 
-            UpdateFlowField(GridPlayerChunk, destination);
+            _flowField.CreateCostField(GridPlayerChunk);
+            DestinationCell = GetSupportedDestination(destination);
+            _flowField.CreateIntegrationField(GridPlayerChunk, DestinationCell);
+            _flowField.CreateFlowField(GridPlayerChunk);
         }
 
         private void UpdateFlowFieldWithNewPlayerChunkGrid()
@@ -189,12 +191,12 @@ namespace Assets.Scripts.Navigation.GridSystem
             }
         }
 
-        private Cell GetSupportedDestination(Grid grid, Vector3 destination)
+        private Cell GetSupportedDestination(Vector3 destination)
         {
             if (GroundSupportQuery.IsWithinWorldBounds(WorldGrid, destination))
             {
                 Cell predicted = WorldPosToCellConverter.GetCellFromGridByWorldPos(WorldGrid, destination);
-                if ((grid == WorldGrid || IsCellInChunk(predicted))
+                if (FlowField.TryGetCellGridPosition(GridPlayerChunk, predicted, out _)
                     && predicted.Cost < FlowFieldConstants.IMPASSABLE_COST)
                 {
                     return predicted;
@@ -203,11 +205,11 @@ namespace Assets.Scripts.Navigation.GridSystem
 
             Cell nearest = null;
             float bestDistance = float.MaxValue;
-            for (int x = 0; x < grid.Width; x++)
+            for (int x = 0; x < GridPlayerChunk.Width; x++)
             {
-                for (int y = 0; y < grid.Height; y++)
+                for (int y = 0; y < GridPlayerChunk.Height; y++)
                 {
-                    Cell cell = grid.Cells[x, y];
+                    Cell cell = GridPlayerChunk.Cells[x, y];
                     if (cell == null || cell.Cost >= FlowFieldConstants.IMPASSABLE_COST)
                     {
                         continue;
@@ -225,32 +227,10 @@ namespace Assets.Scripts.Navigation.GridSystem
             return nearest;
         }
 
-        private bool IsCellInChunk(Cell cell)
-        {
-            if (cell == null || GridPlayerChunk == null || GridPlayerChunk.Cells == null)
-            {
-                return false;
-            }
-
-            Vector2Int chunkPos = cell.ChunkGridPos;
-            return chunkPos.x >= 0
-                && chunkPos.x < GridPlayerChunk.Width
-                && chunkPos.y >= 0
-                && chunkPos.y < GridPlayerChunk.Height
-                && GridPlayerChunk.Cells[chunkPos.x, chunkPos.y] == cell;
-        }
-
-        private void UpdateFlowField(Grid gridPerformingUpdate, Vector3 destination)
-        {
-            _flowField.CreateCostField(gridPerformingUpdate);
-            DestinationCell = GetSupportedDestination(gridPerformingUpdate, destination);
-            _flowField.CreateIntegrationField(gridPerformingUpdate, DestinationCell);
-            _flowField.CreateFlowField(gridPerformingUpdate);
-        }
-
         private void OnDisable()
         {
             CancelInvoke();
+            DestinationCell = null;
         }
 
 #if DEBUG

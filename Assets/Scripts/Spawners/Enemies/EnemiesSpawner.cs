@@ -16,6 +16,11 @@ using UnityEngine.Pool;
 
 namespace Assets.Scripts.Spawners.Enemies
 {
+    public interface IEnemyWaveSpawner : ISpawnedObjectsCounter
+    {
+        int SpawnWave(int count);
+    }
+
     public interface IEnemySpawnDifficultyController
     {
         void IncreaseSpawnChanceRedistributionFactor(float amount);
@@ -34,7 +39,7 @@ namespace Assets.Scripts.Spawners.Enemies
     }
 
     public class EnemiesSpawner : MonoBehaviour,
-        IOnRandomGridPosSpawner<EnemiesSpawner>, ISwarmEnemySpawner, IEnemySpawnDifficultyController, IActiveEnemiesProvider
+        IOnRandomGridPosSpawner<EnemiesSpawner>, IEnemyWaveSpawner, ISwarmEnemySpawner, IEnemySpawnDifficultyController, IActiveEnemiesProvider
     {
         [Inject] private readonly IGridManager _gridManager = null;
         [Inject] private readonly Camera _mainCamera = null;
@@ -62,6 +67,8 @@ namespace Assets.Scripts.Spawners.Enemies
         private readonly HashSet<Enemy> _activeEnemies = new();
 
         private readonly Dictionary<VFXPlayer, PendingSpawn> _pendingSpawns = new();
+        private readonly Dictionary<Enemy, VFXPlayer> _pendingSpawnVfxByEnemy = new();
+        private readonly Dictionary<Cell, int> _reservedEnemySlots = new();
         private Transform _injectionStagingParent;
         private bool _isPreWarming;
 
@@ -83,15 +90,15 @@ namespace Assets.Scripts.Spawners.Enemies
 
         private void OnDisable()
         {
-            foreach (var pending in _pendingSpawns)
+            if (_pendingSpawns.Count == 0)
             {
-                if (pending.Key != null)
-                {
-                    pending.Key.OnVFXFinished -= HandleSwarmVfxFinished;
-                }
+                return;
+            }
 
-                PendingSpawn pendingSpawn = pending.Value;
-                if (pendingSpawn != null
+            List<VFXPlayer> activeVfx = new(_pendingSpawns.Keys);
+            foreach (VFXPlayer vfx in activeVfx)
+            {
+                if (TryRemovePendingSpawn(vfx, cancelVfx: true, out PendingSpawn pendingSpawn)
                     && pendingSpawn.Enemy != null
                     && pendingSpawn.Enemy.isActiveAndEnabled
                     && pendingSpawn.Enemy.IsMaterializing
@@ -100,8 +107,6 @@ namespace Assets.Scripts.Spawners.Enemies
                     pendingSpawn.Enemy.ReturnToPool();
                 }
             }
-
-            _pendingSpawns.Clear();
         }
 
         private void OnDestroy()
@@ -245,6 +250,11 @@ namespace Assets.Scripts.Spawners.Enemies
 
         private void OnEnemyRelease(Enemy enemy)
         {
+            if (_pendingSpawnVfxByEnemy.TryGetValue(enemy, out VFXPlayer pendingVfx))
+            {
+                TryRemovePendingSpawn(pendingVfx, cancelVfx: true, out _);
+            }
+
             _activeEnemies.Remove(enemy);
             enemy.OnRelease();
 
@@ -279,6 +289,16 @@ namespace Assets.Scripts.Spawners.Enemies
 
         public void SpawnAtRandomGridPos(int count = 1)
         {
+            SpawnWave(count);
+        }
+
+        public int SpawnWave(int count)
+        {
+            if (count <= 0 || !isActiveAndEnabled)
+            {
+                return 0;
+            }
+
             IEnumerable<Cell> cells = GridCellsNotVisibleByMainCamera.GetRandomWalkableCellsOutsidePlayerChunk(
                 _gridManager.WorldGrid,
                 _gridManager.GridPlayerChunk,
@@ -286,40 +306,45 @@ namespace Assets.Scripts.Spawners.Enemies
                 count,
                 _outerSpawnBufferCells,
                 _maxEnemiesPerCell,
-                includeRemainingCandidates: true
+                includeRemainingCandidates: true,
+                reservedEnemySlots: _reservedEnemySlots
             );
-            using (var enumerator = cells.GetEnumerator())
-            {
-                for (int i = 0; i < count; i++)
-                {
-                    if (!enumerator.MoveNext())
-                    {
-                        break;
-                    }
-                    if (!GridCellsNotVisibleByMainCamera.TryGetPlacement(enumerator.Current,
-                        _gridManager.WorldGrid, _mainCamera, _maxEnemiesPerCell, out Vector3 supportedPosition))
-                    {
-                        i--;
-                        continue;
-                    }
 
-                    EnemySpawnInfo currentEnemyToSpawnInfo = RandomEnemyInfoBasedOnSpawnChance();
-                    if (currentEnemyToSpawnInfo != null && _enemyPools.TryGetValue(currentEnemyToSpawnInfo, out var pool))
-                    {
-                        Enemy enemy = pool.Get();
-                        _instancePoolMap[enemy] = pool;
-                        enemy.transform.position = supportedPosition;
-                        enemy.MovementController.ResetAfterRelocation();
-                    }
+            int spawned = 0;
+            foreach (Cell candidate in cells)
+            {
+                if (!GridCellsNotVisibleByMainCamera.TryGetPlacement(candidate, _gridManager.WorldGrid,
+                    _mainCamera, _maxEnemiesPerCell, requireHiddenFromCamera: true, out Vector3 supportedPosition,
+                    GetReservedEnemyCount(candidate)))
+                {
+                    continue;
+                }
+
+                EnemySpawnInfo enemyInfo = RandomEnemyInfoBasedOnSpawnChance();
+                if (enemyInfo == null || !_enemyPools.TryGetValue(enemyInfo, out ObjectPool<Enemy> pool))
+                {
+                    continue;
+                }
+
+                SpawnAtSupportedPosition(pool, supportedPosition);
+                spawned++;
+                if (spawned == count)
+                {
+                    break;
                 }
             }
 
-            _enemiesSpawnChanceRedistributionSystem.RedistributeSpawnChance();
+            if (spawned > 0)
+            {
+                _enemiesSpawnChanceRedistributionSystem.RedistributeSpawnChance();
+            }
+
+            return spawned;
         }
 
         public void SpawnSpecificEnemy(EnemySpawnInfo enemyInfo, int count = 1)
         {
-            if (enemyInfo == null || !_enemyPools.TryGetValue(enemyInfo, out ObjectPool<Enemy> pool))
+            if (!isActiveAndEnabled || enemyInfo == null || !_enemyPools.TryGetValue(enemyInfo, out ObjectPool<Enemy> pool))
             {
                 return;
             }
@@ -342,7 +367,8 @@ namespace Assets.Scripts.Spawners.Enemies
                     }
                     Cell candidate = enumerator.Current;
                     if (!GridCellsNotVisibleByMainCamera.TryGetPlacement(candidate, _gridManager.GridPlayerChunk,
-                        _mainCamera, _maxEnemiesPerCell, requireHiddenFromCamera: false, out Vector3 spawnPos))
+                        _mainCamera, _maxEnemiesPerCell, requireHiddenFromCamera: false, out Vector3 spawnPos,
+                        GetReservedEnemyCount(candidate)))
                     {
                         i--;
                         continue;
@@ -357,6 +383,8 @@ namespace Assets.Scripts.Spawners.Enemies
                         _pendingSpawns.Add(
                             vfx,
                             new PendingSpawn(enemy, enemy.MaterializationToken, candidate, spawnPos));
+                        _pendingSpawnVfxByEnemy.Add(enemy, vfx);
+                        _reservedEnemySlots[candidate] = GetReservedEnemyCount(candidate) + 1;
                         vfx.OnVFXFinished += HandleSwarmVfxFinished;
                         vfx.Play(new VFXPlayConfig(scale: 1f, destroyOnEnd: true));
                         if (enemy.IsMaterializing && _pendingSpawns.ContainsKey(vfx))
@@ -386,13 +414,10 @@ namespace Assets.Scripts.Spawners.Enemies
 
         private void HandleSwarmVfxFinished(object sender, EventArgs args)
         {
-            if (sender is not VFXPlayer vfx || !_pendingSpawns.TryGetValue(vfx, out PendingSpawn pending))
+            if (sender is not VFXPlayer vfx || !TryRemovePendingSpawn(vfx, cancelVfx: false, out PendingSpawn pending))
             {
                 return;
             }
-
-            vfx.OnVFXFinished -= HandleSwarmVfxFinished;
-            _pendingSpawns.Remove(vfx);
 
             Enemy enemy = pending.Enemy;
             if (enemy == null
@@ -415,6 +440,45 @@ namespace Assets.Scripts.Spawners.Enemies
             }
 
             enemy.CompleteMaterialization();
+        }
+
+        private int GetReservedEnemyCount(Cell cell)
+        {
+            return _reservedEnemySlots.TryGetValue(cell, out int count) ? count : 0;
+        }
+
+        private bool TryRemovePendingSpawn(VFXPlayer vfx, bool cancelVfx, out PendingSpawn pending)
+        {
+            if (!_pendingSpawns.Remove(vfx, out pending))
+            {
+                return false;
+            }
+
+            _pendingSpawnVfxByEnemy.Remove(pending.Enemy);
+            int reservedCount = _reservedEnemySlots[pending.Cell] - 1;
+            if (reservedCount == 0)
+            {
+                _reservedEnemySlots.Remove(pending.Cell);
+            }
+            else
+            {
+                _reservedEnemySlots[pending.Cell] = reservedCount;
+            }
+
+            if (vfx != null)
+            {
+                vfx.OnVFXFinished -= HandleSwarmVfxFinished;
+                if (cancelVfx)
+                {
+                    vfx.StopPlayback();
+                    if (Application.isPlaying)
+                    {
+                        Destroy(vfx.gameObject);
+                    }
+                }
+            }
+
+            return true;
         }
 
         private void SpawnAtSupportedPosition(ObjectPool<Enemy> pool, Vector3 position)

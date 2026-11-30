@@ -217,7 +217,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower
                         Cell c = grid.Cells[nx, ny];
                         if (c != null)
                         {
-                            c.Cost = byte.MaxValue;
+                            BlockFootprintCell(c);
                         }
                     }
                 }

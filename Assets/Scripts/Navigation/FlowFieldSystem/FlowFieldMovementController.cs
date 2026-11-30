@@ -140,7 +140,8 @@ namespace Assets.Scripts.Navigation.FlowFieldSystem
                 return Vector3.zero;
             }
 
-            if (currentCell != null && currentCell.Cost < FlowFieldConstants.IMPASSABLE_COST
+            if (FlowField.TryGetCellGridPosition(_gridManager.GridPlayerChunk, currentCell, out _)
+                && currentCell.Cost < FlowFieldConstants.IMPASSABLE_COST
                 && currentCell.BestDirection != null && currentCell.BestDirection != GridDirection.None)
             {
                 Vector2Int gridDirection = currentCell.BestDirection.Vector;
@@ -210,7 +211,7 @@ namespace Assets.Scripts.Navigation.FlowFieldSystem
                     neighborPos.y >= 0 && neighborPos.y < _gridManager.WorldGrid.Height)
                 {
                     Cell neighbor = _gridManager.WorldGrid.Cells[neighborPos.x, neighborPos.y];
-                    if (neighbor != null
+                    if (FlowField.TryGetCellGridPosition(_gridManager.GridPlayerChunk, neighbor, out _)
                         && FlowField.CanTraverse(_gridManager.WorldGrid, currentCell, neighbor)
                         && neighbor.BestCost < bestCost)
                     {

@@ -79,6 +79,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers
         [SerializeField] private Renderer[] _renderersForEnrage;
 
         private readonly List<ITelegraphIndicator> _activeTelegraphs = new List<ITelegraphIndicator>();
+        private readonly HashSet<Cell> _footprintCells = new();
         private IInWorldSpaceSpawner<DamageNumbersSpawner, DamageNubmersSpawnerConfig> _damageNumbersSpawner;
         private EncounterArenaController _arenaController;
         private Vector3 _initialHousingLocalPosition;
@@ -88,6 +89,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers
         private Tween _barrelPitchTween;
         private Sequence _housingRecoilSequence;
         private bool _isEnraged;
+        private bool _hasStarted;
 
         public event Action OnPresentationChanged;
         public event Action<ITowerBoss> OnBossDefeated;
@@ -256,6 +258,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers
         {
             ResolveOptionalDependencies();
             MarkFootprintImpassable();
+            _hasStarted = true;
         }
 
         protected virtual void OnEnable()
@@ -279,6 +282,11 @@ namespace Assets.Scripts.Enemies.Bosses.Towers
             _isEnraged = false;
             ApplyBaselineMaterials();
             InitializeStateMachineForEnable();
+            if (_hasStarted)
+            {
+                MarkFootprintImpassable();
+            }
+
             RaisePresentationChanged();
         }
 
@@ -292,6 +300,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers
 
             KillRecoilTweens();
             DismissAllTelegraphs();
+            ReleaseFootprint();
             OnBossDisabled();
             RaisePresentationChanged();
         }
@@ -300,6 +309,7 @@ namespace Assets.Scripts.Enemies.Bosses.Towers
         {
             KillRecoilTweens();
             DismissAllTelegraphs();
+            ReleaseFootprint();
             OnBossDestroyed();
         }
 
@@ -596,6 +606,24 @@ namespace Assets.Scripts.Enemies.Bosses.Towers
         protected abstract void FixedUpdateTowerStateMachine();
         protected abstract void OnBossReset();
         protected abstract void OnBossDefeatedCleanup();
+
+        protected void BlockFootprintCell(Cell cell)
+        {
+            if (_footprintCells.Add(cell))
+            {
+                cell.AddNavigationBlocker();
+            }
+        }
+
+        private void ReleaseFootprint()
+        {
+            foreach (Cell cell in _footprintCells)
+            {
+                cell.RemoveNavigationBlocker();
+            }
+
+            _footprintCells.Clear();
+        }
 
         protected virtual void OnBossDisabled()
         {

@@ -107,7 +107,6 @@ namespace Assets.Scripts.Editor.GUI
                     EditorGUILayout.LabelField("FlowField Debug", EditorStyles.boldLabel);
                     EditorGUILayout.PropertyField(_flowFieldDebugConfiguration);
                 }
-                EditorGUILayout.EndFoldoutHeaderGroup();
             }
             EditorGUILayout.EndFoldoutHeaderGroup();
 
