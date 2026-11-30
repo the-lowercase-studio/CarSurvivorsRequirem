@@ -90,14 +90,15 @@ It does not own individual enemy combat AI, movement behaviors, or individual en
     3. EnemiesSpawner.Start initializes EnemiesSpawnChanceRedistributionSystem and pre-warms all pools by retrieving and immediately releasing MaxAmount instances for each enemy type.
     4. SwarmSpawner.Start chooses the initial _nextSwarmTime within range [_minSwarmInterval, _maxSwarmInterval] (120s to 180s).
   - Standard wave flow
-    1. The first attempt waits for FirstWaveDelay and runs on the step that reaches it. Timed attempts retain the elapsed remainder and never dispatch more than one wave per step. After a successful wave, a zero checkout count can bypass the delay and starts a fresh interval. When an attempt places zero enemies, retry waits for the full configured delay and the requested count stays unchanged.
+    1. The first attempt waits for FirstWaveDelay and runs on the step that reaches it. A successful timed attempt carries overshoot modulo the effective wave delay, so an overdue step never queues extra waves. After a successful wave, a zero checkout count can bypass the current delay and start a fresh interval. When an attempt places zero enemies, retry waits for the full effective delay even if the count is zero, and the requested wave size stays unchanged.
     2. SpawnWave scans expanding rings outside the player chunk, shuffles candidates, and revalidates hidden visibility, grid membership, walkability, exact ground support and occupancy before each checkout. It sums overlap occupancy and pending swarm reservations against the cell cap.
     3. Each accepted candidate uses the weighted runtime roster and a matching pool. Partial waves count as success. Once any spawn succeeds, the spawner redistributes weights once and WaveManager advances its next requested count using the configured growth and cap.
   - Swarm Event Flow:
     1. SwarmSpawner.AdvanceSwarm decrements _nextSwarmTime when in Idle phase and neither IsSuppressed nor ITimeFreezeState.IsFrozen is true.
     2. When _nextSwarmTime <= 0, SwarmSpawner freezes standard waves (_waveFreezer.IsFrozen = true), selects the target enemy type from EnemyConfigs[clampedIndex] (or rerolls _nextSwarmTime if EnemyConfigs is empty), picks swarm size (_effectiveMinSwarmSize to _effectiveMaxSwarmSize, clamped to MaxAmount), and enters Warning phase.
     3. Warning Phase (_swarmWarningDuration = 10s): SwarmNotificationPresenter displays integer-ceiling countdown text and tweens URP LiftGammaGain midtones toward _targetGamma (0.7f).
-    4. The first batch runs when the full warning ends. Subsequent batches retain the elapsed remainder and deliver at most one planned batch per step, keeping their order and requested total after a hitch. EnemiesSpawner checks inside-chunk cells with camera visibility allowed. With spawn VFX, it checks out and counts an enemy immediately, reserves its cell and disables combat via materialization. Completion or cancellation removes the reservation and callback. Completion validates token, walkability and unchanged support, then materializes or returns the instance. Camera or chunk motion alone does not invalidate the commitment.
+    4. The first batch runs when the full warning ends; warning overshoot does not count toward the next batch. A positive _spawnTickInterval gives max(1, round(_swarmDuration / _spawnTickInterval)) ordered batches; a nonpositive interval gives one. Each batch requests its share of the rounded cumulative target. Later batches carry overshoot and deliver at most one planned batch per step until caught up. This preserves the requested total, subject to successful placement by EnemiesSpawner.
+       - EnemiesSpawner checks inside-chunk cells with camera visibility allowed. With spawn VFX, it checks out and counts an enemy immediately, reserves its cell and disables combat via materialization. Completion or cancellation removes the reservation and callback. Completion validates token, walkability and unchanged support, then materializes or returns the instance. Camera or chunk motion alone does not invalidate the commitment.
     5. Completion or Cancellation: On normal completion, SwarmNotificationPresenter.Hide restores screen gamma and scales text to zero, _waveFreezer.IsFrozen is set to false, _currentSwarmIndex is incremented, and _nextSwarmTime is reset via RollNextSwarmInterval(). If IsSuppressed becomes true mid-swarm or OnDisable() runs, CancelActiveSwarm() hides the notification, unfreezes standard waves, resets swarm state, and rerolls _nextSwarmTime.
   - Teleportation Reconciliation Flow:
     1. EnemiesOutsidePlayerChunkTeleporter periodically inspects all active enemies in _enemiesHolder against exact `GridPlayerChunk` corner-cell XZ bounds (`Cells[0, 0]` and `Cells[Width - 1, Height - 1]` expanded by `CellSize * 0.5f`).
@@ -121,7 +122,7 @@ It does not own individual enemy combat AI, movement behaviors, or individual en
   - Off-chunk enemy relocation respects `EnemyMovementConstants.POST_RELOCATION_TELEPORT_GRACE_SECONDS = 3.0f` measured in `Enemy.UnfrozenTime` (`OnEnable` and `ResetAfterRelocation`), preventing newly spawned (including swarm enemies placed at the chunk edge) or just-teleported enemies from immediately thrashing back across the chunk boundary even across a FreezeTimer pause.
 - Ordering or sequencing guarantees:
   - Object pools are created in Awake() before redistribution initialization and pool pre-warming in Start().
-  - Swarm warning countdown ticks once per integer second before burst spawning ticks begin.
+  - Swarm warning shows the current positive ceiling in seconds when it changes. A hitch can skip a displayed numeral without shortening the authored warning interval.
   - Swarm completion unfreezes standard waves and restores post-processing gamma before scheduling the next swarm interval.
 - Constraints contributors must preserve:
   - Keep wave, swarm, and spawner dependencies explicit through Reflex DI bindings.
@@ -149,6 +150,7 @@ The EnemiesSpawnChanceRedistributionSystem executes after a standard wave places
 - Swarm Tuning: Adjust _minSwarmInterval, _maxSwarmInterval, _minSwarmSize, _maxSwarmSize, _swarmWarningDuration, _swarmDuration, and _spawnTickInterval in SwarmSpawner.
 - Post-Processing & Presentation: Customize warning text animations, gamma midtone targets (_targetGamma), and transition durations in SwarmNotificationPresenter.
 - Interactable Difficulty Modifiers: Implement new map interactables calling IEnemySpawnDifficultyController.IncreaseSpawnChanceRedistributionFactor.
+- Assets/Scripts/Editor/Tests/WaveManagerTests.cs checks first and recurring waves on the crossing step. Swarm fixtures are in the Reading Map; test execution follows AGENTS.md.
 
 ## Integration Notes
 
@@ -172,5 +174,6 @@ The EnemiesSpawnChanceRedistributionSystem executes after a standard wave places
 - Known limitations:
   - ObjectPool.Release vs Manual Event Flow: In EnemiesSpawner, Enemy_OnRelease looks up the instance in _instancePoolMap to call pool.Release(enemy); if not found, it falls back to OnEnemyRelease(enemy). Care should be taken when modifying pool lifecycle events.
   - Spelling Invariants: Preserved misspelling TresholdToStartAddingSpawnChanceToOtherInfos must be maintained across all call sites to ensure inspector data compatibility.
+  - Capped-player checks remain pending for first-wave, retry, and clear boundaries, growth after successful placement, and swarm batch count and order under a hitch. Check that pause and Freeze Timer preserve countdowns and that standard waves resume only after the swarm completes or cancels. Profile dense batches with materialization VFX active.
 - Open design questions:
   - Should stray enemy teleportation include an arrival VFX/SFX telegraph similar to swarm spawns?

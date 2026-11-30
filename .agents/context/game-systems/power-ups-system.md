@@ -105,6 +105,7 @@ It is not responsible for:
   - Assets/Scripts/Spawners/Swarm/SwarmSpawner.cs
   - Assets/Scripts/Player/PlayerManager.cs
   - Assets/Scripts/Player/PlayerDamagedHandler.cs
+  - Assets/Scripts/Player/Car/CarController.cs
   - Assets/Scripts/Player/Car/CarVfxEffectsController.cs
   - Assets/Scripts/Player/Car/CarDriftTrailSegmentPool.cs
   - Assets/Scripts/HealthSystem/HealthBar.cs
@@ -199,6 +200,8 @@ It is not responsible for:
     - DEFAULT_VERTICAL_STEP_OFFSET = 0f
   - FireTailsConstants (Assets/Scripts/PowerUps/Constants/FireTailsConstants.cs):
     - REAR_TIRE_TRACK_COUNT = 2
+    - GROUND_CONTINUITY_PROBE_SPACING = 0.25f
+    - MAX_TRACK_PROBES_PER_STEP = 32
     - GROUND_SURFACE_OFFSET = 0.02f
     - MAX_HAZARD_NODES = 256
     - OVERLAP_COLLIDER_BUFFER_SIZE = 64
@@ -224,7 +227,7 @@ It is not responsible for:
        - Enemy.ApplyKnockBack ignores knockback impulses, and EnemyAttackController ignores player collision triggers.
        - EnemyAnimator sets Animator.speed = 0 and uses Enemy.UnfrozenTime for its 3.5s attack watchdog so frozen time does not trip premature cancellation.
        - BarrelEnemyExplosionController uses Enemy.UnfrozenTime for its 3.5s priming watchdog, while BarrelEnemyAttackFeedback and CircularTelegraphIndicator pause their freezable tweens.
-       - WaveManager and SwarmSpawner pause countdowns and coroutine wait loops while _timeFreezeState.IsFrozen is true.
+       - WaveManager and SwarmSpawner stop advancing countdowns and spawn batches while _timeFreezeState.IsFrozen is true.
        - GolemBoss, MortarTowerBoss, and RailgunTowerBoss early-return in Update/FixedUpdate (and TowerBossBase skips frozen turret aiming), GolemAnimator sets Animator.speed = 0, and boss attack/telegraph sequences tagged with AsFreezable() or FREEZABLE_TWEEN_ID (including ArcTelegraphIndicator, RailgunOrbProjectile, and RailgunLinearWaveHitbox) pause in place.
        - FireTailsService pauses its active duration timer, _combatClock (freezing FireHazardNode expiration and burn tick timers), and calls ICarVfxEffectsController.SetFireTailsFrozen(true) to pause rear-wheel and lingering ground fire particle systems.
     4. When _timer enters FadeOutDuration, StartFadeOutPresentation() tweens volume weight and frost overlay alpha toward 0 (Ease.InQuad).
@@ -245,12 +248,14 @@ It is not responsible for:
   - Fire Tails Execution Flow:
     1. In Start(), FireTailsService subscribes to OnPowerUpCollected and OnNoHealth, and configures fire trail lifetime and fade duration on _playerManager.CarVfxEffectsController.
     2. When PowerUpType.FireTails is collected, HandlePowerUpCollected starts or resets _timer to _config.DurationSeconds (8.0s), clears both tire track samples, calls SetFireTailsActive(true) on ICarVfxEffectsController (enabling constant rear-wheel flames and switching drift trails from black skid marks to fire ribbon pools), and plays SFX_FIRE_TAILS_START.
-    3. On positive scaled updates while unfrozen, active emission samples both rear tires through TryGetRearDriftEmitterWorldCandidate and TryGetTireGroundContact while the car is grounded and drifting. Each track emits its first valid node immediately, then carries leftover travel and places nodes at each crossed SpawnIntervalDistance boundary. Ground continuity and all emission points are checked before filling a segment, with at most MAX_TRACK_PROBES_PER_STEP (32) intermediate and emission probes per track. An invalid or oversized segment starts a new track at the valid endpoint; freeze, lost contact, and drift end break continuity. The expiration step emits only along its active fraction. Each node uses its interpolated combat time plus HazardLifetimeSeconds for expiry; the oldest expiry is replaced at capacity.
+    3. On positive scaled updates while unfrozen, active emission samples both rear tires through TryGetRearDriftEmitterWorldCandidate and TryGetTireGroundContact while the car is grounded and drifting. Each track emits its first valid node immediately, then carries leftover travel between samples and places nodes at each crossed SpawnIntervalDistance boundary.
+       - Intermediate ground probes use spacing no greater than the smaller of SpawnIntervalDistance and GROUND_CONTINUITY_PROBE_SPACING. All intermediate and emission points must pass before any segment nodes are written. The 32-probe budget per track excludes the endpoint probe.
+       - Invalid or oversized segments restart at a valid endpoint; freeze, lost contact, and drift end clear continuity. The expiration step uses only the active fraction of an existing segment. Each node expires at its interpolated combat time plus HazardLifetimeSeconds; capacity replaces the node that expires first.
     4. Simultaneously in CarVfxEffectsController.LateUpdate(), drifting while _isFireTailsActive is true suppresses standard black skid marks (_driftEmitters), appends ground-snapped points to _fireDriftEmitters (rendered with Custom/FireTailsTrail shader), and emits lingering world-space flame particles (_rearDriftFireTrailParticles).
     5. When _timer expires, EndActiveEmission() calls SetFireTailsActive(false) and plays SFX_FIRE_TAILS_EXPIRE while already-spawned FireHazardNode entries, fire trail segments, and world-space flame particles continue decaying over their remaining 3.5s lifetimes.
     6. FireTailsService advances _combatClock only during positive unfrozen updates. While hazards, tracked burns, or slow memberships remain, it removes expired nodes via swap-back removal and runs at most one current overlap scan when due. It keeps the configured scan phase and reconciles slow membership immediately when the last hazard expires:
        - Queries Physics.OverlapSphereNonAlloc(node.Position, HazardRadius, _overlapBuffer, EntityLayers.Enemies, QueryTriggerInteraction.Collide).
-       - Collects unique IDamageable targets and records a collider contact point for positional damage. First contact burns immediately unless a previous cooldown still applies. Continuous observed contact preserves the scheduled burn phase; a scan never replays missed ticks or stacks damage across nodes.
+       - Collects unique IDamageable targets and records a collider contact point for positional damage. The first node starts with a scan due immediately. First observed contact burns immediately unless a previous cooldown still applies. Contact observed on consecutive scans retains the scheduled burn phase; a due tick on re-entry starts a new phase. A scan never replays missed ticks or stacks damage across nodes. Death or disable clears hazards, burn schedules, and slow membership and stops any in-progress burn dispatch.
        - Applies _config.SlowFactor (0.6x speed) via IMovementController.SetMovementSpeedMultiplier to regular enemies on EntityLayers.Enemy while leaving Bosses (EntityLayers.Boss) slow-immune, and restores 1.0x speed to any mover that exited all hazard nodes since the previous scan.
 
 ## Rules and Invariants
@@ -306,7 +311,7 @@ It is not responsible for:
     - Picking up FreezeTimer stops regular enemies, enemy post-spawn/post-relocation teleport grace timers, barrel priming timers/telegraphs, wave/swarm countdowns, Golem/Mortar Tower/Railgun Tower state machines, and active Fire Tails timers/particles for 5s; re-picking while frozen resets the timer to full duration and restores peak frost presentation.
     - Picking up BubbleShield displays the Fresnel shield sphere, overrides the player health bar to dark blue, absorbs enemy and boss combat hits with absorb SFX/VFX without depleting Armor plates, blinks both the bubble and health bar in the final 2s, and still allows DeathVolume out-of-bounds falls to kill the player.
     - Picking up Armor stacks up to 3 plates (+20, +40, +60 HP) extending to the screen-right of the player's world-space health bar at the same vertical height with newer plates layered over older plates; taking combat damage depletes plates from outer right inward and overflows excess damage across lower plates and into base HP.
-    - Picking up FireTails ignites constant rear-wheel flames for 8s; drifting suppresses black tire skid marks and emits dual glowing molten fire ribbons (Custom/FireTailsTrail shader) and lingering world-space flames that deal non-stacking 25 HP burn ticks every 0.5s to enemies/bosses and slow regular enemies by 40%.
+    - Picking up FireTails ignites constant rear-wheel flames for 8s; drifting switches the drift VFX to fire. Gameplay nodes use their own spacing and lifetime. At equal scaled time across measured frame rates, compare node spacing and burn counts on the same trace, including fast drifts, terrain gaps, relocation, expiration mid-step, freeze/thaw, and slow application and release. Profile ground probes and overlap buffer usage with dense enemies. These capped-player checks remain pending.
 
 ## Integration Notes
 
@@ -336,6 +341,7 @@ It is not responsible for:
   - MortarShellProjectile tags flight and pool-return delays with AsFreezable. A tween created after freeze began pauses itself and resumes on thaw. MortarDiagonalBounceState waits for thaw at salvo and step boundaries and uses UnfrozenTime for the gap between salvos. Keep its freeze timing aligned with the tower guide.
   - TimeFreezeService.PauseFreezableTweens() snapshots and pauses playing freezable tweens only at the moment Time Freeze transitions from unfrozen to frozen. If any tween tagged with .AsFreezable() is started while IsFrozen is already true (for example from an un-gated coroutine or callback), it will not be paused automatically.
   - GolemLinearAttackHitbox and MortarBoulderHitbox pause their movement sequences (.AsFreezable()) and OnUpdate overlap polling during Time Freeze, but their trigger BoxColliders remain enabled and their OnTriggerEnter methods do not check ITimeFreezeState.IsFrozen. If the player car drives into a stationary frozen boulder or linear fist hitbox, contact damage is still applied. Additionally, MortarBoulderHitbox._rotationTween (visual spin loop) is not marked .AsFreezable().
+  - Fire Tails checks current contact on its overlap cadence. A crossing that begins and ends between scans can go unobserved, even if trail spacing is consistent.
   - PowerUpConstants defines SFX_PICKUP_NUKE, SFX_PICKUP_FREEZE, SFX_PICKUP_SHIELD, SFX_PICKUP_FIRE_TAILS, SFX_ARMOR_START, MAX_EFFECT_WEIGHT, and MIN_EFFECT_WEIGHT, which are currently unused in runtime code (each service plays its active start/pickup/blast SFX key directly).
   - NukeEffectService tracks pending execution with a single boolean (_isPendingExecution); collecting two Nuke pickups within the same frame executes only a single Nuke pass on the next Update.
 - Open design questions:

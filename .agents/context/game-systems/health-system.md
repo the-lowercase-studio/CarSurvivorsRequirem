@@ -88,8 +88,8 @@ It does not own damage calculation, target selection, enemy/player death present
   - Health.UpdateMaxHealth(float newMaxHealth, bool adjustCurrentByDelta = true) accepts a finite positive maximum. For living entities it adds a positive max-health increase to CurrentHealth when requested and clamps CurrentHealth to the new maximum. It raises OnHealthChanged directly after an accepted update. Dead entities stay dead.
   - Health.ResetToFullHealth() sets alive state and CurrentHealth to MaxHealth and raises OnHealthChanged directly. The RegenativeHealth override restores the regeneration amount and delay before calling the base method.
   - RegenativeHealth.OnEnable resets regeneration amount and delay from serialized values after base health reset. ConfigureRegeneration(float maxRegenerationAmount, float startRegenerationDelay) accepts finite nonnegative values and updates the live amount. It restarts an expired timer or clamps the remaining delay to the new interval.
-  - RegenativeHealth.Update delegates to public void AdvanceRegeneration(float deltaTime) with Time.deltaTime. AdvanceRegeneration exits immediately when deltaTime is non-positive or non-finite (<= 0, NaN, Infinity), and otherwise runs RegenerationProcess(deltaTime) when CurrentHealth < MaxHealth and both MaxRegenerationAmount and StartRegenerationDelay are positive.
-  - Regeneration applies healing on the step that reaches the deadline. The timer only advances for an enabled, living owner with missing health and finite positive regeneration settings. An overdue step carries elapsed time across at most MAX_REGENERATION_TICKS_PER_UPDATE (8) heals, rechecks eligibility after each heal, and skips any additional overdue ticks while keeping the next interval aligned. Reaching full health discards the carry.
+  - RegenativeHealth.Update calls AdvanceRegeneration(float deltaTime) with Time.deltaTime. The timer advances only on a finite positive step for an enabled owner with health above zero and below max, and with a finite positive heal amount and interval. The timer grants no progress while ineligible or paused.
+  - Regeneration heals on the step that reaches the deadline. It carries overshoot across up to MAX_REGENERATION_TICKS_PER_UPDATE (8) heals, then skips other overdue ticks while preserving interval phase. Each heal delivers the configured amount through IncreaseHealth, which can synchronously notify observers. Disable or a callback that replaces the countdown stops the current catch-up. After a heal, if the owner is no longer eligible, regeneration resets to a full interval and stops processing.
   - Enemy.SetBaseConfig / ApplyRuntimeConfig / OnGet set Health.MaxHealth from EnemyConfigSO.MaxHealth before or upon activation so Health.OnEnable resets CurrentHealth to the configured max health.
   - Enemy.TakeDamage spawns a damage number, decreases health, and only plays blood VFX when Health.IsAlive() remains true.
   - EnemyDeathHandler listens to Health.OnNoHealth, disables physical interaction and visuals, plays death feedback, spawns experience, and completes the pool-release sequence after VFX and audio finish.
@@ -155,7 +155,7 @@ It does not own damage calculation, target selection, enemy/player death present
   - Targeted compilation uses dotnet build CarSurvivors.Runtime.csproj -p:BuildProjectReferences=false.
   - Existing EditMode coverage under the test execution policy in AGENTS.md
     - Assets/Scripts/Editor/Tests/HealthTests.cs covers initialization, clamping, events, dead-state guards, input validation, and live max-health changes.
-    - Assets/Scripts/Editor/Tests/RegenativeHealthTests.cs covers delay, tick cadence, clamping, dead-state guards, and live regeneration reconfiguration.
+    - Assets/Scripts/Editor/Tests/RegenativeHealthTests.cs covers healing on exact deadline crossing, repeated ticks, clamping, dead-state guards, and live regeneration reconfiguration.
     - Assets/Scripts/Editor/Tests/HealthBarAndArmorViewsTests.cs (immediate OnEnable gradient color initialization, color overrides, slider binding, and ArmorPlatesView layout/depletion).
     - Assets/Scripts/Editor/Tests/ArmorPowerUpAndDamagePipelineTests.cs (ArmorService plate math and PlayerDamagedHandler priority pipeline).
     - Assets/Scripts/Editor/Tests/HealthAssetsIntegrityTests.cs (prefab and ScriptableObject asset wiring validation).
@@ -186,7 +186,7 @@ It does not own damage calculation, target selection, enemy/player death present
 
 - Known limitations:
   - RegenativeHealth is misspelled in the type and filename; renaming it would require Unity serialization and reference migration care.
-  - Regeneration delay does not reset when damage is taken; it only resets after a regeneration tick.
+  - Taking damage does not restart an in-progress regeneration interval. Capped-player comparisons of heal counts and timestamps at equal scaled time, including pause and a hitch near full health, remain pending.
 - Open design questions:
   - Should regeneration be interrupted or its delay reset by taking damage?
   - Should HealthBar depend on a component type that implements IHealth through an adapter-friendly serialized reference pattern?
