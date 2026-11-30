@@ -55,6 +55,8 @@ Related systems include .agents/context/game-systems/level-system.md, .agents/co
 
 Collider damage resolves the local component or a parent through EntityManipulationHelper.TryGetDamageable. Positional targets receive the weapon's hit point. Weapon-specific checks still own overlap, range, life checks and deduplication. ProjectileConfigSO remains shared configuration for the Lasergun. Boss projectile lifecycles are documented in .agents/context/game-systems/golem-boss-system.md and .agents/context/game-systems/tower-boss-system.md.
 
+Minigun, Lasergun, and Landmine keep an immediate first opportunity and carry elapsed remainder on recurring opportunities. A long step delivers at most one volley or placement attempt against current geometry. A busy turret or invalid ground can consume an opportunity; skipped opportunities are never queued.
+
 ## Extending Skills
 
 - Add a direct child skill with its SkillInfoSO and config. Implement ResetRuntimeState and AppendStatsForDisplay, and synchronize derived state where needed. Add exact-name preview objects and wire mechanical references in the applicable prefab under .agents/context/adr/ADR-004-designer-authored-data-and-prefabs.md.

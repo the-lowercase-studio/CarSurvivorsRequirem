@@ -79,7 +79,7 @@ namespace Assets.Scripts.Skills.PlayerSkills.Minigun
 
         public bool AdvanceVolleyTimer(float scaledTime, float deltaTime)
         {
-            if (!_isRunning || !_playerHealth.IsAlive() || deltaTime <= 0f)
+            if (!_isRunning || !_playerHealth.IsAlive() || deltaTime <= 0f || !MinigunShotResolver.IsFinite(deltaTime))
             {
                 return false;
             }
@@ -105,7 +105,8 @@ namespace Assets.Scripts.Skills.PlayerSkills.Minigun
                 return false;
             }
 
-            _elapsed = 0f;
+            // Only the current pose is available; skipped slots retain their phase, not their shots.
+            _elapsed = _isInitialShotPending ? 0f : _elapsed % delay;
             _isInitialShotPending = false;
             for (int i = 0; i < _turrets.Length; i++)
             {

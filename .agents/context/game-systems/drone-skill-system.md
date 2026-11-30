@@ -73,6 +73,7 @@ DroneSkill deploys up to three autonomous combat drones. It owns deployment, res
 - Assets/Scripts/ReflexDI/DefaultGameplaySceneInstaller.cs supplies IPlayerManager, IActiveEnemiesProvider, IBossEncounterService, IExplosionVfxPool, and Camera. DroneSkill uses those scene bindings and the Reflex container. CombatDrone is owned by the skill.
 - Assets/Scripts/LayerMasks/EntityLayers.cs exposes Drone and PlayerAndAllies. Melee authorization checks the current aggro drone and boss area hits can include drone hurtboxes. Boss primary targeting, pickups, and portal entry use the player car. Golem stomp includes Drone hurtboxes in its impact query and resolves each damage owner once.
 - Drone flight and firing use scaled time. The enemy freeze state is consulted by enemy movement and attack systems. Drone shots can still damage eligible frozen enemies.
+- Target evaluation keeps its interval phase and resolves current targets once per overdue step. A successful shot in a continuous firing state retains the elapsed remainder past its deadline; shot eligibility and line of sight still apply, and missed shots are never replayed.
 
 ## Known Risks and Open Questions
 
