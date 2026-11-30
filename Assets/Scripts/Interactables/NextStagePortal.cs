@@ -146,6 +146,7 @@ namespace Assets.Scripts.Interactables
 
             if (!_runSessionService.IsFinalTier)
             {
+                _skillUpgradePresenter?.CapturePendingRewardsForTier();
                 _runSessionService.CaptureSnapshotAndAdvanceTier(_playerManager, elapsedSeconds);
 
                 LoopTierConfig nextTier = _runSessionService.ActiveTierConfig;

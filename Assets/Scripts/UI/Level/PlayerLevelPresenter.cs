@@ -31,23 +31,11 @@ namespace Assets.Scripts.UI.Level
         private ILevelController _playerLevelController;
 
         private LevelData _currentlyVisibleLevelData;
-        private readonly Queue<ExpVisualEvent> _expVisualQueue = new();
-        private ExpVisualEvent? _lastQueuedExpInSameLevelIncreaseEvent = null;
+        private readonly Queue<LevelData> _expVisualQueue = new();
+        private LevelData? _lastQueuedExpUpdate;
 
         private Coroutine _expIncreaseCoroutine;
         private Coroutine _levelUpCoroutine;
-
-        private struct ExpVisualEvent
-        {
-            public LevelData LevelData;
-            public bool IsLevelUp;
-
-            public ExpVisualEvent(LevelData data, bool isLevelUp)
-            {
-                LevelData = data;
-                IsLevelUp = isLevelUp;
-            }
-        }
 
         private void Start()
         {
@@ -75,15 +63,12 @@ namespace Assets.Scripts.UI.Level
 
         private void LevelController_OnExpChange(object sender, ValueEventArgs<LevelData> e)
         {
-            if (e.Value.Lvl == _currentlyVisibleLevelData.Lvl)
-            {
-                _lastQueuedExpInSameLevelIncreaseEvent = new ExpVisualEvent(e.Value, false);
-            }
+            _lastQueuedExpUpdate = e.Value;
         }
 
         private void LevelController_OnLvlChange(object sender, ValueEventArgs<LevelData> e)
         {
-            _expVisualQueue.Enqueue(new ExpVisualEvent(e.Value, true));
+            _expVisualQueue.Enqueue(e.Value);
         }
 
         private void HandleTweensAnimations()
@@ -93,11 +78,10 @@ namespace Assets.Scripts.UI.Level
                 KillExpIncreaseCoroutineIfPlaying();
                 PlayLevelUpCoroutine();
             }
-            else if (_lastQueuedExpInSameLevelIncreaseEvent.HasValue && CanPlayLastExpIncreaseCoroutine())
+            else if (!IsPlayingLevelUpCoroutine() && _lastQueuedExpUpdate?.Lvl == _currentlyVisibleLevelData.Lvl)
             {
                 KillExpIncreaseCoroutineIfPlaying();
                 PlayLastExpIncreaseCoroutine();
-                _lastQueuedExpInSameLevelIncreaseEvent = null;
             }
         }
 
@@ -117,28 +101,26 @@ namespace Assets.Scripts.UI.Level
 
         private void PlayLevelUpCoroutine()
         {
-            ExpVisualEvent expEvent = _expVisualQueue.Dequeue();
-            LevelData nextLevelData = expEvent.LevelData;
-
             float startExp = _expSlider.value;
             float endExp = _currentlyVisibleLevelData.MaxExp;
 
             if (Mathf.Approximately(startExp, endExp))
             {
-                HandleLevelUpTransition(nextLevelData);
+                HandleLevelUpTransition();
                 return;
             }
 
             _levelUpCoroutine = StartCoroutine(AnimateSliderExpGainCoroutine(
-                startExp, endExp, CalculateSliderExpGainAnimSpeed(true), true, () =>
+                startExp, endExp, CalculateSliderExpGainAnimSpeed(), () =>
                 {
                     _levelUpCoroutine = null;
-                    HandleLevelUpTransition(nextLevelData);
+                    HandleLevelUpTransition();
                 }));
         }
 
-        private void HandleLevelUpTransition(LevelData nextLevelData)
+        private void HandleLevelUpTransition()
         {
+            LevelData nextLevelData = _expVisualQueue.Dequeue();
             _currentlyVisibleLevelData = nextLevelData;
 
             _expSlider.value = 0;
@@ -148,45 +130,35 @@ namespace Assets.Scripts.UI.Level
 
             OnExpSliderVisualEndValueReached?.Invoke(this, new ValueEventArgs<LevelData>(nextLevelData));
 
-            if (_expVisualQueue.Count > 0 && _expVisualQueue.Peek().IsLevelUp)
+            if (_expVisualQueue.Count > 0)
             {
                 PlayLevelUpCoroutine();
             }
             else
             {
                 KillExpIncreaseCoroutineIfPlaying();
-                if (_lastQueuedExpInSameLevelIncreaseEvent.HasValue && _lastQueuedExpInSameLevelIncreaseEvent.Value.LevelData.Lvl == _currentlyVisibleLevelData.Lvl)
+                if (_lastQueuedExpUpdate?.Lvl == _currentlyVisibleLevelData.Lvl)
                 {
                     PlayLastExpIncreaseCoroutine();
-                    _lastQueuedExpInSameLevelIncreaseEvent = null;
                 }
                 else if (_currentlyVisibleLevelData.Exp > 0)
                 {
                     _expIncreaseCoroutine = StartCoroutine(AnimateSliderExpGainCoroutine(
-                        0, _currentlyVisibleLevelData.Exp, CalculateSliderExpGainAnimSpeed(false), false, null));
+                        0, _currentlyVisibleLevelData.Exp, UIConstants.BASE_EXP_INCREASE_ANIM_SPEED, null));
                 }
             }
         }
 
         private void PlayLastExpIncreaseCoroutine()
         {
-            if (_lastQueuedExpInSameLevelIncreaseEvent.HasValue)
-            {
-                var expEvent = _lastQueuedExpInSameLevelIncreaseEvent.Value;
-                _expIncreaseCoroutine = StartCoroutine(AnimateSliderExpGainCoroutine(
-                    _expSlider.value, expEvent.LevelData.Exp, CalculateSliderExpGainAnimSpeed(false), false, null));
-                _currentlyVisibleLevelData = expEvent.LevelData;
-            }
+            LevelData levelData = _lastQueuedExpUpdate.Value;
+            _lastQueuedExpUpdate = null;
+            _currentlyVisibleLevelData = levelData;
+            _expIncreaseCoroutine = StartCoroutine(AnimateSliderExpGainCoroutine(
+                _expSlider.value, levelData.Exp, UIConstants.BASE_EXP_INCREASE_ANIM_SPEED, null));
         }
 
-        private bool CanPlayLastExpIncreaseCoroutine()
-        {
-            return !IsPlayingLevelUpCoroutine()
-                && _lastQueuedExpInSameLevelIncreaseEvent.HasValue
-                && _lastQueuedExpInSameLevelIncreaseEvent.Value.LevelData.Lvl == _currentlyVisibleLevelData.Lvl;
-        }
-
-        private IEnumerator AnimateSliderExpGainCoroutine(float from, float to, float duration, bool isLevelUp, Action onComplete)
+        private IEnumerator AnimateSliderExpGainCoroutine(float from, float to, float duration, Action onComplete)
         {
             float elapsed = 0f;
             float startValue = from;
@@ -205,17 +177,10 @@ namespace Assets.Scripts.UI.Level
             onComplete?.Invoke();
         }
 
-        private float CalculateSliderExpGainAnimSpeed(bool isLevelUp)
+        private float CalculateSliderExpGainAnimSpeed()
         {
-            if (isLevelUp)
-            {
-                int levelsToGo = _expVisualQueue.Count + 1;
-                return Mathf.Min(UIConstants.FASTEST_EXP_INCREASE_ANIM_SPEED, UIConstants.BASE_EXP_INCREASE_ANIM_SPEED / Mathf.Max(1, levelsToGo));
-            }
-            else
-            {
-                return UIConstants.BASE_EXP_INCREASE_ANIM_SPEED;
-            }
+            return Mathf.Min(UIConstants.FASTEST_EXP_INCREASE_ANIM_SPEED,
+                UIConstants.BASE_EXP_INCREASE_ANIM_SPEED / Mathf.Max(1, _expVisualQueue.Count));
         }
 
         public void FastForward()
@@ -229,9 +194,8 @@ namespace Assets.Scripts.UI.Level
 
             while (_expVisualQueue.Count > 0)
             {
-                ExpVisualEvent expEvent = _expVisualQueue.Dequeue();
-                _currentlyVisibleLevelData = expEvent.LevelData;
-                OnExpSliderVisualEndValueReached?.Invoke(this, new ValueEventArgs<LevelData>(expEvent.LevelData));
+                _currentlyVisibleLevelData = _expVisualQueue.Dequeue();
+                OnExpSliderVisualEndValueReached?.Invoke(this, new ValueEventArgs<LevelData>(_currentlyVisibleLevelData));
             }
 
             if (_playerLevelController != null)
@@ -239,7 +203,7 @@ namespace Assets.Scripts.UI.Level
                 _currentlyVisibleLevelData = _playerLevelController.LevelData;
             }
 
-            _lastQueuedExpInSameLevelIncreaseEvent = null;
+            _lastQueuedExpUpdate = null;
 
             _expSlider.maxValue = _currentlyVisibleLevelData.MaxExp;
             _expSlider.value = _currentlyVisibleLevelData.Exp;

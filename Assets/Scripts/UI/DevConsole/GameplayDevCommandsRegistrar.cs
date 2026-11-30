@@ -848,6 +848,7 @@ namespace Assets.Scripts.UI.DevConsole
             int targetTierIndex = tierNumber - DevConsoleConstants.MIN_TIER_NUMBER;
 
             // Update RunSessionService before triggering scene load so LoadingOverlayPresenter reads the target tier during OnStartLoadingScene.
+            _skillUpgradePresenter?.HideForStageTransition();
             if (isReset)
             {
                 _runSessionService.ResetSessionToTier(targetTierIndex);
@@ -855,12 +856,8 @@ namespace Assets.Scripts.UI.DevConsole
             else
             {
                 uint elapsedSeconds = _timerPresenter != null ? _timerPresenter.TimerValue : _runSessionService.AccumulatedRunSeconds;
+                _skillUpgradePresenter?.CapturePendingRewardsForTier();
                 _runSessionService.CaptureSnapshotAndSetTier(targetTierIndex, _playerManager, elapsedSeconds);
-            }
-
-            if (_skillUpgradePresenter != null)
-            {
-                _skillUpgradePresenter.HideForStageTransition();
             }
 
             if (_timerPresenter != null)

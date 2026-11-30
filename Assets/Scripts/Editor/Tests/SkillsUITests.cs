@@ -435,6 +435,7 @@ namespace Assets.Scripts.Editor.Tests
             InvokeMethod(rig.Presenter, "Start");
 
             // Level 4 matches (4 - 1) % 3 == 0 -> queues NewSkillChoice.
+            rig.LevelController.RaiseLevelEarned(new LevelData(4, 0f, 100f));
             rig.LevelPresenter.RaiseLevelVisualReached(new LevelData(4, 0f, 100f));
 
             Assert.IsTrue(rig.NewSkillSection.activeSelf);
@@ -668,6 +669,8 @@ namespace Assets.Scripts.Editor.Tests
 
             FakeSkillsRegistry registry = new FakeSkillsRegistry();
             FakePlayerManager playerManager = new FakePlayerManager(registry);
+            FakeLevelController levelController = new FakeLevelController();
+            playerManager.LevelController = levelController;
             FakePlayerLevelPresenter levelPresenter = new FakePlayerLevelPresenter();
             FakeCollectibleDropNotifier dropNotifier = new FakeCollectibleDropNotifier();
             SkillUpgradeFlow flow = new SkillUpgradeFlow();
@@ -682,6 +685,7 @@ namespace Assets.Scripts.Editor.Tests
                 builder.AddSingleton(levelPresenter, typeof(IPlayerLevelPresenter));
                 builder.AddSingleton(dropNotifier, typeof(ICollectibleDropNotifier));
                 builder.AddSingleton(flow, typeof(ISkillUpgradeFlow));
+                builder.AddSingleton(new FakeSkillRewardCarryover(), typeof(IRunSkillRewardCarryover));
                 builder.AddSingleton(visualPresenter, typeof(ISkillsVisualPresenter));
                 builder.AddSingleton(inputCommands, typeof(IInputCommands));
                 builder.AddSingleton(inputContexts, typeof(IInputContexts));
@@ -693,6 +697,7 @@ namespace Assets.Scripts.Editor.Tests
             {
                 Presenter = presenter,
                 Registry = registry,
+                LevelController = levelController,
                 LevelPresenter = levelPresenter,
                 DropNotifier = dropNotifier,
                 VisualPresenter = visualPresenter,
@@ -774,6 +779,7 @@ namespace Assets.Scripts.Editor.Tests
         {
             public SkillUpgradePresenter Presenter { get; set; }
             public FakeSkillsRegistry Registry { get; set; }
+            public FakeLevelController LevelController { get; set; }
             public FakePlayerLevelPresenter LevelPresenter { get; set; }
             public FakeCollectibleDropNotifier DropNotifier { get; set; }
             public FakeSkillsVisualPresenter VisualPresenter { get; set; }
@@ -926,7 +932,7 @@ namespace Assets.Scripts.Editor.Tests
             public IAudioClipPlayer AudioClipPlayer { get { return null; } }
             public ICarController CarController { get { return null; } }
             public ICarVfxEffectsController CarVfxEffectsController { get { return null; } }
-            public ILevelController LevelController { get { return null; } }
+            public ILevelController LevelController { get; set; }
             public ISkillsRegistry SkillsRegistry { get; }
             public IPlayerDamagedHandler DamagedHandler { get { return null; } }
             public IHealth Health { get { return null; } }
@@ -954,6 +960,45 @@ namespace Assets.Scripts.Editor.Tests
             public AsyncOperation ReloadCurrentSceneAsync()
             {
                 return null;
+            }
+        }
+
+        private sealed class FakeLevelController : ILevelController
+        {
+            public LevelData LevelData { get; private set; } = new LevelData(lvl: 1);
+            public event EventHandler<ValueEventArgs<LevelData>> OnLvlUp;
+            public event EventHandler<ValueEventArgs<LevelData>> OnExpChange
+            {
+                add { }
+                remove { }
+            }
+
+            public void AddExp(float value)
+            {
+                throw new NotSupportedException();
+            }
+
+            public void RaiseLevelEarned(LevelData data)
+            {
+                LevelData = data;
+                OnLvlUp?.Invoke(this, new ValueEventArgs<LevelData>(data));
+            }
+        }
+
+        private sealed class FakeSkillRewardCarryover : IRunSkillRewardCarryover
+        {
+            private SkillRewardCarryover _rewards;
+
+            public void StorePendingSkillRewards(SkillRewardCarryover rewards)
+            {
+                _rewards = rewards;
+            }
+
+            public SkillRewardCarryover TakePendingSkillRewards()
+            {
+                SkillRewardCarryover result = _rewards;
+                _rewards = null;
+                return result;
             }
         }
 

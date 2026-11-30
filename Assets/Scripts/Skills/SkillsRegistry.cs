@@ -201,6 +201,11 @@ namespace Assets.Scripts.Skills
             }
         }
 
+        internal static string GetSkillName(ISkillBase skill)
+        {
+            return string.IsNullOrEmpty(skill.SkillInfo.Name) ? skill.SkillInfo.name : skill.SkillInfo.Name;
+        }
+
         private ISkillBase FindSkillByName(string skillName)
         {
             for (int i = 0; i < Skills.Count; i++)
@@ -211,9 +216,7 @@ namespace Assets.Scripts.Skills
                     continue;
                 }
 
-                string candidateKey = string.IsNullOrEmpty(candidate.SkillInfo.Name)
-                    ? candidate.SkillInfo.name
-                    : candidate.SkillInfo.Name;
+                string candidateKey = GetSkillName(candidate);
 
                 if (string.Equals(candidateKey, skillName, StringComparison.Ordinal))
                 {

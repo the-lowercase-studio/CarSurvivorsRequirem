@@ -71,8 +71,6 @@ namespace Assets.Scripts.GameFlow
             _activeLoadOperation = result;
 
             var eventArgs = new ValueEventArgs<GameScene>(scene);
-            OnStartLoadingScene?.Invoke(this, eventArgs);
-
             result.completed += operation =>
             {
                 _isLoading = false;
@@ -81,6 +79,8 @@ namespace Assets.Scripts.GameFlow
                 CurrentLoadedScene = scene;
                 OnSceneLoaded?.Invoke(this, eventArgs);
             };
+
+            OnStartLoadingScene?.Invoke(this, eventArgs);
 
             return result;
         }

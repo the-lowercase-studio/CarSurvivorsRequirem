@@ -61,7 +61,7 @@ namespace Assets.Scripts.ReflexDI
             builder.AddSingleton(typeof(GameTimeService), typeof(IGameTimeService));
             builder.AddSingleton(typeof(GameSceneLoader), typeof(IGameSceneLoader));
             builder.AddSingleton(_progressionConfig);
-            builder.AddSingleton(typeof(RunSessionService), typeof(IRunSessionService));
+            builder.AddSingleton(typeof(RunSessionService), typeof(IRunSessionService), typeof(IRunSkillRewardCarryover));
 
             //ScoreBoard
             builder.AddSingleton(typeof(StoredScoreBoard));

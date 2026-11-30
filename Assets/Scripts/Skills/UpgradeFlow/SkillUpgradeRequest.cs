@@ -2,6 +2,26 @@ using System.Collections.Generic;
 
 namespace Assets.Scripts.Skills.UpgradeFlow
 {
+    public sealed class SkillRewardCarryover
+    {
+        internal SkillRewardCarryover(
+            SkillUpgradeRequestType[] queuedRewards,
+            string[] offeredSkillNames,
+            string upgradedSkillName,
+            (string StatName, float Value)[] offeredUpgrades)
+        {
+            QueuedRewards = queuedRewards;
+            OfferedSkillNames = offeredSkillNames;
+            UpgradedSkillName = upgradedSkillName;
+            OfferedUpgrades = offeredUpgrades;
+        }
+
+        internal SkillUpgradeRequestType[] QueuedRewards { get; }
+        internal string[] OfferedSkillNames { get; }
+        internal string UpgradedSkillName { get; }
+        internal (string StatName, float Value)[] OfferedUpgrades { get; }
+    }
+
     public enum SkillUpgradeRequestType
     {
         NewSkillChoice,

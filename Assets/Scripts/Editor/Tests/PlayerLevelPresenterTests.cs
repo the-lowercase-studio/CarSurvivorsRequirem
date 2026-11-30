@@ -124,9 +124,8 @@ namespace Assets.Scripts.Editor.Tests
 
             // Assert — Visible level data advances to latest queued same-level exp and queue slot clears
             LevelData visibleData = GetPrivateField<LevelData>(typeof(PlayerLevelPresenter), harness.Presenter, "_currentlyVisibleLevelData");
-            object pendingSameLevel = typeof(PlayerLevelPresenter)
-                .GetField("_lastQueuedExpInSameLevelIncreaseEvent", BindingFlags.Instance | BindingFlags.NonPublic)
-                .GetValue(harness.Presenter);
+            LevelData? pendingSameLevel = GetPrivateField<LevelData?>(
+                typeof(PlayerLevelPresenter), harness.Presenter, "_lastQueuedExpUpdate");
 
             Assert.AreEqual(1, visibleData.Lvl);
             Assert.AreEqual(65f, visibleData.Exp, TOLERANCE);
