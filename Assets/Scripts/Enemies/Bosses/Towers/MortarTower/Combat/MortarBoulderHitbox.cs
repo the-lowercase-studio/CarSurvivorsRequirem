@@ -33,8 +33,10 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Combat
 
         private readonly HashSet<Collider> _hitColliders = new HashSet<Collider>();
         private readonly Collider[] _overlapBuffer = new Collider[16];
+        private readonly RaycastHit[] _sweepBuffer = new RaycastHit[16];
         private Sequence _rollSequence;
         private Tween _rotationTween;
+        private Vector3 _previousCenter;
         private float _damage;
         private bool _isRolling;
 
@@ -95,15 +97,21 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Combat
             }
 
             gameObject.SetActive(true);
+            _previousCenter = transform.TransformPoint(_boxCollider.center);
 
             float duration = distance / Mathf.Max(speed, 0.1f);
 
-            _rollSequence = DOTween.Sequence().AsFreezable();
-            _rollSequence.Append(transform.DOMove(endPos, duration).SetEase(Ease.Linear).OnUpdate(CheckOverlap));
-            _rollSequence.OnComplete(() =>
+            Sequence sequence = DOTween.Sequence().AsFreezable();
+            _rollSequence = sequence;
+            sequence.Append(transform.DOMove(endPos, duration).SetEase(Ease.Linear).OnUpdate(CheckOverlap));
+            sequence.OnComplete(() =>
             {
-                Stop();
-                onComplete?.Invoke();
+                CheckOverlap();
+                if (_rollSequence == sequence)
+                {
+                    Stop();
+                    onComplete?.Invoke();
+                }
             });
 
             if (_visualModel != null)
@@ -112,11 +120,14 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Combat
                     .SetLoops(-1, LoopType.Incremental)
                     .SetEase(Ease.Linear);
             }
+
+            CheckOverlap();
         }
 
         public void Stop()
         {
             _isRolling = false;
+            _previousCenter = default;
 
             if (_rollSequence != null && _rollSequence.IsActive())
             {
@@ -148,22 +159,40 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Combat
 
             Vector3 center = transform.TransformPoint(_boxCollider.center);
             Vector3 halfExtents = Vector3.Scale(_boxCollider.size * 0.5f, transform.lossyScale);
+            Vector3 displacement = center - _previousCenter;
+            float distance = displacement.magnitude;
+            Vector3 previousCenter = _previousCenter;
+            _previousCenter = center;
 
+            Sequence sequence = _rollSequence;
+            // The route can change elevation; cast along its actual segment rather than expanding the horizontal box.
+            if (distance > 0f)
+            {
+                int sweepCount = Physics.BoxCastNonAlloc(previousCenter, halfExtents, displacement / distance, _sweepBuffer,
+                    transform.rotation, distance, EntityLayers.PlayerAndAllies, QueryTriggerInteraction.Collide);
+                for (int i = 0; i < sweepCount; i++)
+                {
+                    Collider hit = _sweepBuffer[i].collider;
+                    _sweepBuffer[i] = default;
+                    DamageOnce(hit);
+                    if (sequence != _rollSequence)
+                    {
+                        Array.Clear(_sweepBuffer, i + 1, sweepCount - i - 1);
+                        return;
+                    }
+                }
+            }
             int hitCount = Physics.OverlapBoxNonAlloc(center, halfExtents, _overlapBuffer, transform.rotation, EntityLayers.PlayerAndAllies, QueryTriggerInteraction.Collide);
             for (int i = 0; i < hitCount; i++)
             {
                 Collider hit = _overlapBuffer[i];
-                if (hit != null && !_hitColliders.Contains(hit))
-                {
-                    _hitColliders.Add(hit);
-                    EntityManipulationHelper.Damage(hit, _damage);
-
-                    if (_hitVfxPlayer != null)
-                    {
-                        _hitVfxPlayer.Play(new VFXPlayConfig());
-                    }
-                }
                 _overlapBuffer[i] = null;
+                DamageOnce(hit);
+                if (sequence != _rollSequence)
+                {
+                    Array.Clear(_overlapBuffer, i + 1, hitCount - i - 1);
+                    return;
+                }
             }
         }
 
@@ -179,15 +208,20 @@ namespace Assets.Scripts.Enemies.Bosses.Towers.MortarTower.Combat
                 return;
             }
 
-            if (_hitColliders.Contains(other))
+            DamageOnce(other);
+        }
+
+        private void DamageOnce(Collider target)
+        {
+            if (target == null || !_hitColliders.Add(target))
             {
                 return;
             }
 
-            _hitColliders.Add(other);
-            EntityManipulationHelper.Damage(other, _damage);
+            Sequence sequence = _rollSequence;
+            EntityManipulationHelper.Damage(target, _damage);
 
-            if (_hitVfxPlayer != null)
+            if (_rollSequence == sequence && _hitVfxPlayer != null)
             {
                 _hitVfxPlayer.Play(new VFXPlayConfig());
             }
