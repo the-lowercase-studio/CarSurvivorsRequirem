@@ -171,5 +171,42 @@ MonoBehaviour:
       _directionalLightEulerAngles: {x: 38, y: 310, z: 0}
       _waterLargeMaterial: {fileID: 2100000, guid: 6b90220617856f44a88d99d19a2a5269, type: 2}
       _waterSmallMaterial: {fileID: 2100000, guid: eff8a62850621d3498715439ca047198, type: 2}
+  _eliteSourceTier:
+    _tierId: Tier3
+    _displayName: Tier 3
+    _enemySpawning:
+      _enemySpawnInfos:
+      - EnemyPrefab: {fileID: 7936440336419562411, guid: 846aec665bedb4c41930147cc80be84e, type: 3}
+        MaxAmount: 150
+        SpawnChanceInfo:
+          SpawnChance: 65
+          TresholdToStartAddingSpawnChanceToOtherInfos: 0
+          SpawnChanceWillNotChange: 0
+          HasEverReachedThreshold: 0
+        _configOverride: {fileID: 11400000, guid: 03413ee42336472f82fa9cbf032af314, type: 2}
+      - EnemyPrefab: {fileID: 8544650596686725407, guid: 1c9bc84443d90504a814661fde7ad2df, type: 3}
+        MaxAmount: 150
+        SpawnChanceInfo:
+          SpawnChance: 35
+          TresholdToStartAddingSpawnChanceToOtherInfos: 25
+          SpawnChanceWillNotChange: 0
+          HasEverReachedThreshold: 0
+        _configOverride: {fileID: 11400000, guid: 6d3fee1f44764eaab22c735dd5063125, type: 2}
+      - EnemyPrefab: {fileID: 2460934273244476936, guid: 1f7f36cb9467b6b4b84a4ad278f05987, type: 3}
+        MaxAmount: 40
+        SpawnChanceInfo:
+          SpawnChance: 0
+          TresholdToStartAddingSpawnChanceToOtherInfos: 22
+          SpawnChanceWillNotChange: 0
+          HasEverReachedThreshold: 0
+        _configOverride: {fileID: 11400000, guid: 81fa3cecfe224ba8b11120d13272658b, type: 2}
+      - EnemyPrefab: {fileID: 8544650596686725407, guid: ae3b807fbe809ea4c8c6fe09bd085225, type: 3}
+        MaxAmount: 130
+        SpawnChanceInfo:
+          SpawnChance: 0
+          TresholdToStartAddingSpawnChanceToOtherInfos: 0
+          SpawnChanceWillNotChange: 0
+          HasEverReachedThreshold: 0
+        _configOverride: {fileID: 11400000, guid: 03ff1dbcd6fa4cd3b1d3f363b94ce809, type: 2}
   _portalVortexDuration: 1.2
   _portalVortexSpins: 2

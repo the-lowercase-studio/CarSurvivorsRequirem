@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6c520d980ca4c8ba6b858e975d73029, type: 3}
+  m_Name: EliteSpawnConfig
+  m_EditorClassIdentifier: CarSurvivors.Runtime::Assets.Scripts.Spawners.Enemies.Elites.EliteSpawnConfigSO
+  _wavesPerCapIncrease: 6
+  _perSlotSpawnChance: 0.25
+  _dropEntries:
+  - _prefab: {fileID: 8743226647122829456, guid: 2fbb8fc2b6bce83498d7142c70a1a7f0, type: 3}
+    _dropChancePercent: 25
+    _yOffset: 0.85
+  - _prefab: {fileID: 1571414545609278031, guid: f49960f50bcc4a89b4ab2ffbfcc1bc8e, type: 3}
+    _dropChancePercent: 5
+    _yOffset: 0.85
+  - _prefab: {fileID: 1571414545609278031, guid: c6450e9571a31ac48be4fad162c45de8, type: 3}
+    _dropChancePercent: 5
+    _yOffset: 0.85
+  - _prefab: {fileID: 3856397427642114118, guid: 2637582a6a72cf24c9a2b5751f667938, type: 3}
+    _dropChancePercent: 3
+    _yOffset: 0.85
+  - _prefab: {fileID: 895867578837592546, guid: b79e7522be1f45a4796b95222f7cf3b4, type: 3}
+    _dropChancePercent: 2
+    _yOffset: 0.85
+  - _prefab: {fileID: 4053205895501491920, guid: 244991b2e76b46f4eb38e189961cc87e, type: 3}
+    _dropChancePercent: 1
+    _yOffset: 0.85

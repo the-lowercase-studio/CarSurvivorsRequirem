@@ -1,3 +1,4 @@
+using System;
 using Assets.Scripts.GameFlow;
 using Assets.Scripts.GameFlow.Config;
 using Assets.Scripts.PowerUps.Freeze;
@@ -12,7 +13,12 @@ namespace Assets.Scripts.Waves
         bool IsFrozen { get; set; }
     }
 
-    public class WaveManager : MonoBehaviour, IWaveFreezer
+    public interface IStandardWaveSource
+    {
+        event Action<int> OnStandardWaveSpawned;
+    }
+
+    public class WaveManager : MonoBehaviour, IWaveFreezer, IStandardWaveSource
     {
         [Inject] private readonly IEnemyWaveSpawner _enemiesSpawner = null;
         [Inject] private readonly ITimeFreezeState _timeFreezeState = null;
@@ -27,8 +33,10 @@ namespace Assets.Scripts.Waves
         private ushort _maxEnemiesInWaveCap = ushort.MaxValue;
         private bool _hasStartedWave;
         private bool _isWaitingToRetry;
+        private int _dispatchedWaveCount;
 
         public bool IsFrozen { get; set; }
+        public event Action<int> OnStandardWaveSpawned;
 
         private void Start()
         {
@@ -97,19 +105,19 @@ namespace Assets.Scripts.Waves
             if (_isWaitingToRetry)
             {
                 _currentSpawnWaveDelay = _effectiveWaveDelay;
-                return;
-            }
-
-            _hasStartedWave = true;
-            float maxEnemiesInWave = _maxEnemiesInWave * _effectiveGrowthMultiplier;
-            if (maxEnemiesInWave < _maxEnemiesInWaveCap)
-            {
-                _maxEnemiesInWave = (ushort)Mathf.Max(1, Mathf.RoundToInt(maxEnemiesInWave));
             }
             else
             {
-                _maxEnemiesInWave = _maxEnemiesInWaveCap;
+                _hasStartedWave = true;
+                float maxEnemiesInWave = _maxEnemiesInWave * _effectiveGrowthMultiplier;
+                _maxEnemiesInWave = maxEnemiesInWave < _maxEnemiesInWaveCap
+                    ? (ushort)Mathf.Max(1, Mathf.RoundToInt(maxEnemiesInWave))
+                    : _maxEnemiesInWaveCap;
             }
+
+            // Elite rolls follow dispatch attempts, even when the regular batch places nothing.
+            int dispatchedWave = ++_dispatchedWaveCount;
+            OnStandardWaveSpawned?.Invoke(dispatchedWave);
         }
     }
 }

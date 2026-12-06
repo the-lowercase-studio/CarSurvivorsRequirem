@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Pool;
+using Grid = Assets.Scripts.Navigation.GridSystem.Grid;
 
 namespace Assets.Scripts.Spawners.Enemies
 {
@@ -38,8 +39,17 @@ namespace Assets.Scripts.Spawners.Enemies
         int CopyActiveEnemies(List<Enemy> buffer);
     }
 
+    public interface IStandardWavePlacement
+    {
+        Transform EnemiesParent { get; }
+        int CandidateCapacity { get; }
+        void CollectCandidates(int count, List<Cell> candidates);
+        bool TryGetPlacement(Cell cell, out Vector3 position);
+    }
+
     public class EnemiesSpawner : MonoBehaviour,
-        IOnRandomGridPosSpawner<EnemiesSpawner>, IEnemyWaveSpawner, ISwarmEnemySpawner, IEnemySpawnDifficultyController, IActiveEnemiesProvider
+        IOnRandomGridPosSpawner<EnemiesSpawner>, IEnemyWaveSpawner, ISwarmEnemySpawner,
+        IEnemySpawnDifficultyController, IActiveEnemiesProvider, IStandardWavePlacement
     {
         [Inject] private readonly IGridManager _gridManager = null;
         [Inject] private readonly Camera _mainCamera = null;
@@ -122,6 +132,9 @@ namespace Assets.Scripts.Spawners.Enemies
 
         public uint CurrentlySpawnedObjectsCount { get; private set; }
         public IReadOnlyList<EnemySpawnInfo> EnemyConfigs => _runtimeEnemiesInfo;
+        public Transform EnemiesParent => _enemiesParent;
+        public int CandidateCapacity => _gridManager.WorldGrid.Width * _gridManager.WorldGrid.Height
+            * Mathf.Max(1, _maxEnemiesPerCell);
 
         private void Awake()
         {
@@ -313,9 +326,7 @@ namespace Assets.Scripts.Spawners.Enemies
             int spawned = 0;
             foreach (Cell candidate in cells)
             {
-                if (!GridCellsNotVisibleByMainCamera.TryGetPlacement(candidate, _gridManager.WorldGrid,
-                    _mainCamera, _maxEnemiesPerCell, requireHiddenFromCamera: true, out Vector3 supportedPosition,
-                    GetReservedEnemyCount(candidate)))
+                if (!TryGetPlacement(candidate, out Vector3 supportedPosition))
                 {
                     continue;
                 }
@@ -340,6 +351,27 @@ namespace Assets.Scripts.Spawners.Enemies
             }
 
             return spawned;
+        }
+
+        public void CollectCandidates(int count, List<Cell> candidates)
+        {
+            GridCellsNotVisibleByMainCamera.FillRandomWalkableCellsOutsidePlayerChunk(
+                _gridManager.WorldGrid, _gridManager.GridPlayerChunk, _mainCamera, count,
+                _outerSpawnBufferCells, _maxEnemiesPerCell, candidates, _reservedEnemySlots);
+        }
+
+        public bool TryGetPlacement(Cell cell, out Vector3 position)
+        {
+            Grid chunk = _gridManager.GridPlayerChunk;
+            if (cell == null || chunk?.Cells == null || GridCellsNotVisibleByMainCamera.ContainsCell(chunk, cell))
+            {
+                position = default;
+                return false;
+            }
+
+            return GridCellsNotVisibleByMainCamera.TryGetPlacement(
+                cell, _gridManager.WorldGrid, _mainCamera, _maxEnemiesPerCell,
+                requireHiddenFromCamera: true, out position, GetReservedEnemyCount(cell));
         }
 
         public void SpawnSpecificEnemy(EnemySpawnInfo enemyInfo, int count = 1)

@@ -21,6 +21,7 @@ namespace Assets.Scripts.Enemies.Base
         private byte _effectsToFinish;
         private bool _hasDeathStarted;
         private bool _hasCompleted;
+        private bool _isDispatchingDeathPresentation;
         private float _deathStartedAt;
         private Collider _collider;
         private Rigidbody _rb;
@@ -115,18 +116,26 @@ namespace Assets.Scripts.Enemies.Base
             _rb.isKinematic = true;
             _collider.enabled = false;
 
-            _visual.SetActive(false);
-
-            if (_deathVfxPlayer != null)
+            _isDispatchingDeathPresentation = true;
+            try
             {
-                _deathVfxPlayer.Play(new VFXPlayConfig());
+                _visual.SetActive(false);
+
+                if (_deathVfxPlayer != null)
+                {
+                    _deathVfxPlayer.Play(new VFXPlayConfig());
+                }
+
+                SpawnExp();
+
+                if (_enemy.AudioClipPlayer != null)
+                {
+                    _enemy.AudioClipPlayer.Play("Death");
+                }
             }
-
-            SpawnExp();
-
-            if (_enemy.AudioClipPlayer != null)
+            finally
             {
-                _enemy.AudioClipPlayer.Play("Death");
+                _isDispatchingDeathPresentation = false;
             }
         }
 
@@ -142,7 +151,7 @@ namespace Assets.Scripts.Enemies.Base
                 _effectsToFinish--;
             }
 
-            if (_effectsToFinish == 0)
+            if (_effectsToFinish == 0 && !_isDispatchingDeathPresentation)
             {
                 Complete();
             }

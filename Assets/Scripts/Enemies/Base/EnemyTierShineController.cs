@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Assets.Scripts.Enemies.Constants;
 using UnityEngine;
 
@@ -17,7 +18,12 @@ namespace Assets.Scripts.Enemies.Base
         [SerializeField] private float _fallbackMaterializeHeight = EnemyVisualConstants.DEFAULT_MATERIALIZE_HEIGHT;
 
         private MaterialPropertyBlock _propertyBlock;
+        private List<Material> _sharedMaterials;
         private bool _hasAppliedShine;
+        private bool _hasAppliedShineColors;
+        private bool _overrideShineColors;
+        private Color _shineColor;
+        private Color _rimColor;
         private bool _isMaterializing;
         private float _materializeProgress = 1f;
         private float _materializeMinY;
@@ -46,6 +52,15 @@ namespace Assets.Scripts.Enemies.Base
         public void SetShineEnabled(bool isEnabled)
         {
             _isShineEnabled = isEnabled;
+            RefreshPropertyBlocks();
+        }
+
+        public void SetShineState(bool isEnabled, bool overrideColors, Color shineColor, Color rimColor)
+        {
+            _isShineEnabled = isEnabled;
+            _overrideShineColors = overrideColors;
+            _shineColor = shineColor;
+            _rimColor = rimColor;
             RefreshPropertyBlocks();
         }
 
@@ -124,7 +139,8 @@ namespace Assets.Scripts.Enemies.Base
 
         private void RefreshPropertyBlocks()
         {
-            if (!_isShineEnabled && !_hasAppliedShine && !_isMaterializing && !_hasAppliedMaterialize)
+            if (!_isShineEnabled && !_hasAppliedShine && !_hasAppliedShineColors
+                && !_isMaterializing && !_hasAppliedMaterialize)
             {
                 return;
             }
@@ -137,11 +153,14 @@ namespace Assets.Scripts.Enemies.Base
             if (_propertyBlock == null)
             {
                 _propertyBlock = new MaterialPropertyBlock();
+                _sharedMaterials = new List<Material>();
             }
 
             float shineValue = _isShineEnabled ? 1f : 0f;
             float materializeValue = _isMaterializing ? 1f : 0f;
             bool writeShineState = _isShineEnabled || _hasAppliedShine;
+            bool useShineColors = _isShineEnabled && _overrideShineColors;
+            bool writeShineColors = useShineColors || _hasAppliedShineColors;
             bool writeMaterializeState = _isMaterializing || _hasAppliedMaterialize;
 
             for (int i = 0; i < _targetRenderers.Length; i++)
@@ -152,10 +171,10 @@ namespace Assets.Scripts.Enemies.Base
                     continue;
                 }
 
-                Material[] materials = targetRenderer.sharedMaterials;
-                for (int slot = 0; slot < materials.Length; slot++)
+                targetRenderer.GetSharedMaterials(_sharedMaterials);
+                for (int slot = 0; slot < _sharedMaterials.Count; slot++)
                 {
-                    Material material = materials[slot];
+                    Material material = _sharedMaterials[slot];
                     if (material == null)
                     {
                         continue;
@@ -174,6 +193,11 @@ namespace Assets.Scripts.Enemies.Base
                     if (writeShine)
                     {
                         _propertyBlock.SetFloat(EnemyVisualConstants.SHINE_ENABLED_PROPERTY_ID, shineValue);
+                        if (writeShineColors)
+                        {
+                            SetShineColor(material, EnemyVisualConstants.SHINE_COLOR_PROPERTY_ID, _shineColor, useShineColors);
+                            SetShineColor(material, EnemyVisualConstants.RIM_COLOR_PROPERTY_ID, _rimColor, useShineColors);
+                        }
                     }
 
                     if (writeMaterialize)
@@ -189,7 +213,16 @@ namespace Assets.Scripts.Enemies.Base
             }
 
             _hasAppliedShine = _isShineEnabled;
+            _hasAppliedShineColors = useShineColors;
             _hasAppliedMaterialize = _isMaterializing;
+        }
+
+        private void SetShineColor(Material material, int propertyId, Color color, bool useOverride)
+        {
+            if (material.HasProperty(propertyId))
+            {
+                _propertyBlock.SetVector(propertyId, useOverride ? (Vector4)color : material.GetVector(propertyId));
+            }
         }
     }
 }

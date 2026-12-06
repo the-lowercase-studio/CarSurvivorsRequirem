@@ -111,7 +111,11 @@ namespace Assets.Scripts.Enemies.Barrel
             _enemyAnimator.OnAttackAnimationEnd -= OnAttackEnded;
             _health.OnNoHealth -= OnNoHealth;
             ResetFeedback();
-            _warning.HideReusable();
+            // An attached warning temporarily becomes a scene root and can be destroyed before its barrel.
+            if (_warning != null)
+            {
+                _warning.HideReusable();
+            }
             _enemyAnimator.ResetAttackAnimationState();
             _movement.SetPursuitSuppressed(false);
             _radius = 0f;
@@ -235,6 +239,7 @@ namespace Assets.Scripts.Enemies.Barrel
 
             _state = ExplosionState.Detonating;
             HasDetonated = true;
+            _enemy.SuppressCollectibleDrops();
             int lifetime = _lifetime;
             if (_attackFeedback != null)
             {
