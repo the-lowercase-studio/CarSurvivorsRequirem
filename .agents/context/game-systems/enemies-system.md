@@ -32,6 +32,8 @@ Use this guide for regular melee and barrel enemies, including movement, target 
   - Assets/Scripts/Enemies/Bosses/BossEncounterService.cs
   - Assets/Scripts/Enemies/Bosses/Constants/BossEncounterConstants.cs
   - Assets/Scripts/Spawners/Enemies/EnemiesSpawner.cs
+  - Assets/Scripts/Spawners/Enemies/GameplayActiveEnemiesProvider.cs
+  - Assets/Scripts/Spawners/Enemies/Elites/EliteEnemySpawner.cs
   - Assets/Scripts/Spawners/Enemies/EnemiesSpawnChanceRedistributionSystem.cs
   - Assets/Scripts/Spawners/Enemies/EnemySpawnInfo.cs
   - Assets/Scripts/ReflexDI/ReflexPrefabInstantiator.cs
@@ -51,10 +53,16 @@ Use this guide for regular melee and barrel enemies, including movement, target 
   - Assets/Tests/PlayMode/SwarmPlayModeTests.cs
 - Designer-authored data:
   - Assets/ScriptableObjects/Enemy/EnemyConfigSO.cs
+  - Assets/ScriptableObjects/Enemy/EliteSpawnConfig.asset
   - Assets/ScriptableObjects/Enemy/Basic/Tier2/CrawlingZombie3Config_Tier2.asset
   - Assets/ScriptableObjects/Enemy/Basic/Tier2/StandingZombie3Config_Tier2.asset
   - Assets/ScriptableObjects/Enemy/Basic/Tier2/StandingZombie4Config_Tier2.asset
   - Assets/ScriptableObjects/Enemy/Basic/Tier2/BarrelEnemyConfig_Tier2.asset
+  - Assets/ScriptableObjects/Enemy/Basic/Tier3/CrawlingZombie3Config_Tier3.asset
+  - Assets/ScriptableObjects/Enemy/Basic/Tier3/StandingZombie3Config_Tier3.asset
+  - Assets/ScriptableObjects/Enemy/Basic/Tier3/StandingZombie4Config_Tier3.asset
+  - Assets/ScriptableObjects/Enemy/Basic/Tier3/BarrelEnemyConfig_Tier3.asset
+  - Assets/Textures/Enemies/EliteCrownPlaceholder.png
   - Assets/ScriptableObjects/Enemy/Basic/Barrel/BarrelExplosionConfigSO.cs
   - Assets/ScriptableObjects/GameFlow/GameLoopProgressionConfig.asset
   - Assets/Shaders/EnemySurface.shader
@@ -98,17 +106,17 @@ Use this guide for regular melee and barrel enemies, including movement, target 
 ## Architecture and Data Flow
 
 - Core components:
-  - Enemy: Aggregate root component for enemy GameObjects. Implements IHealthy, IDamageable, IKnockable, and IPoolable. Injects IInWorldSpaceSpawner<DamageNumbersSpawner, DamageNubmersSpawnerConfig> and ITimeFreezeState via Reflex (pre-activation via ReflexPrefabInstantiator). Caches root _collider = GetComponent<Collider>() and serialized _config into _baseConfig in Awake() (or overrides both _baseConfig and _config via SetBaseConfig(EnemyConfigSO) before activation when EnemiesSpawner applies an EnemySpawnInfo.ConfigOverride). Exposes ApplyRuntimeConfig(EnemyConfigSO) and ApplyTierShine(bool) to synchronize Health.MaxHealth, EnemyAnimator, and _tierShineController with Config.IsShiny in Awake(), OnGet(), and runtime config switches, and restores _baseConfig in OnRelease() if a temporary runtime config override was applied. Owns Swarm spawn materialization state (IsMaterializing, MaterializationToken, BeginMaterialization(float), SetMaterializationDuration(float), CompleteMaterialization(), scaled-time Update() shader progress driver, and ResetMaterializationState() on OnGet/OnRelease/OnDisable): while IsMaterializing is true, root _collider is disabled and TakeDamage, TakeFullHpDamage, and ApplyKnockBack return early. When active and alive (Health.IsAlive()), TakeDamage emits floating damage numbers in a hemisphere pattern, decrements health, and triggers blood VFX if still alive; ApplyKnockBack delegates to EnemyMovementController when neither IsFrozen nor IsMaterializing; and OnCanBeReleased fires when death sequences finish.
-  - EnemyTierShineController: [ExecuteAlways] visual component attached to the root of all basic enemy prefabs (CrawlingZombie.prefab, StandingZombie.prefab, BarrelEnemy.prefab) with explicit serialized _targetRenderers (pointing to the body SkinnedMeshRenderer without runtime hierarchy fallback searches, per ADR-005), _isShineEnabled (default false), and _fallbackMaterializeHeight (default 1.6f). Tracks _hasAppliedShine and _hasAppliedMaterialize so that when neither shine nor materialization is active or dirty, RefreshPropertyBlocks() returns immediately with zero MaterialPropertyBlock allocations or writes (keeping standard wave enemies 100% SRP-Batcher compatible on the shared DefaultColors and Colors/Enemies materials using Custom/EnemySurface). When _isShineEnabled is true (driven by EnemyConfigSO.IsShiny on Tier 2 configs), writes EnemyVisualConstants.SHINE_ENABLED_PROPERTY_ID (_ShineEnabled = 1f) per compatible material slot via GetPropertyBlock/SetPropertyBlock. During Swarm spawn materialization (BeginMaterialization, SetMaterializeProgress, EndMaterialization), computes world-space vertical bounds across _targetRenderers (expanded by MATERIALIZE_BOUNDS_MARGIN = 0.05f, falling back to transform.position.y and _fallbackMaterializeHeight when bounds are degenerate) and updates _MaterializeEnabled, _MaterializeProgress, _MaterializeMinY, and _MaterializeHeight on Custom/EnemySurface while preserving _ShineEnabled and BarrelEnemyAttackFeedback overrides.
+  - Enemy: Aggregate root component implementing IHealthy, IDamageable, IKnockable, and IPoolable. Injects damage numbers spawner and ITimeFreezeState via Reflex (pre-activation via ReflexPrefabInstantiator). Caches root _collider and _baseConfig in Awake() (or overrides via SetBaseConfig before activation). ApplyRuntimeConfig and ApplyTierShine sync Health.MaxHealth, EnemyAnimator, and _tierShineController (passing Config.IsShiny plus opt-in HDR OverrideShineColors, ShineColor, RimColor), restoring _baseConfig in OnRelease(). Owns elite checkout state: serialized inactive world-space _eliteCrown (FaceMainCameraDirection child on standing, crawling, and barrel base prefabs), EliteDropEntries, IsEliteCheckoutActive, AreCollectibleDropsSuppressed, ConfigureEliteCheckout(Camera, dropEntries) (initializes/snaps/activates crown and subscribes Health.OnNoHealth += HideEliteCrownOnDeath), and SuppressCollectibleDrops() (reset in OnGet/OnRelease; crown deactivated immediately on death, release, or disable). Owns Swarm spawn materialization state (IsMaterializing, MaterializationToken, BeginMaterialization, SetMaterializationDuration, CompleteMaterialization, scaled Update progress driver, and ResetMaterializationState), gating _collider, damage, and knockback until complete.
+  - EnemyTierShineController: [ExecuteAlways] visual component on all basic enemy prefabs with serialized _targetRenderers (no fallback searches, per ADR-005), _isShineEnabled, and _fallbackMaterializeHeight (1.6f). Uses reused List<Material> via GetSharedMaterials and returns early with zero MaterialPropertyBlock writes when neither shine, color override, nor materialization is active or dirty (preserving SRP Batcher compatibility on Tier 1). SetShineState(isEnabled, overrideColors, shineColor, rimColor) writes _ShineEnabled, and optionally overrides _ShineColor / _RimColor HDR vectors (red for Tier 3 elites; gold material defaults for Tier 2) while restoring material defaults via material.GetVector when override ends, preserving materialization and barrel feedback keys.
   - EnemyMovementController: Implements IMovementController. Coordinates flow-field locomotion, external speed multipliers (SetMovementSpeedMultiplier), grounding, gravity, and obstacle-checked knockback. While _enemy.IsMaterializing is true, FixedUpdate() zeroes _currentVelocity and returns early, MoveToPositionInTimeIgnoringSpeed() returns early, and CanBeTeleported returns false. Ground probes ignore triggers and preserve the existing 1.5-unit origin/3.5-unit range and 20-unit snapping speed. Ungrounded enemies accumulate gravity, suppress ordinary horizontal pursuit after falling one unit below the last ground sample, and die below Y = -10. Knockback continues in XZ without a world clamp while gravity owns Y. Grounded voluntary displacement is checked after separation and acceleration, scaling effectiveSpeed by _movementSpeedMultiplier. CanBeTeleported excludes materializing, stopped, knocked, airborne, falling, and frozen movement, and enforces a 3.0s unfrozen grace period (_teleportAllowedUnfrozenTime, set via RefreshTeleportGracePeriod() using Enemy.UnfrozenTime in OnEnable and ResetAfterRelocation); ResetAfterRelocation resets _movementSpeedMultiplier to 1f, clears spatial state while preserving lifecycle/attack flags, and refreshes the teleport grace deadline, while OnDisable resets _movementSpeedMultiplier to 1f and clears _teleportAllowedUnfrozenTime to 0f.
   - EnemyCollisionsController: Polls Physics.OverlapSphereNonAlloc against EntityLayers.PlayerAndAllies (default radius 1.0 m, every 0.05 s) with trigger queries enabled. It skips materializing enemies, filters its own triggers, and reports contacts through OnCollisionWithPlayer.
   - EnemyAttackController: Owns the current melee target. CanAttackTarget validates player or assigned-drone eligibility, reach, facing arc, and terrain visibility at attack start and the animation hit frame.
   - EnemyAnimator: Implements IAttackAnimationPlayer. Sets Animator parameters (Speed, IsOnGround, IsMovingByCrawling, Attack). Toggles layer weights between walking layer (0) and crawling layer (1) based on Config.IsMovingByCrawling. Bridges animation events into OnAttackAnimationStart, OnAttackHitFrame, and OnAttackAnimationEnd. Periodically synchronizes attack animation state (every 0.05s), automatically calling OnAttackAnimationEnd if transition state enters falling or if duration exceeds MAX_ATTACK_ANIMATION_DURATION (3.5s) in Enemy.UnfrozenTime.
-  - BarrelEnemyExplosionController: Owns the Inactive, Approaching, Priming, Canceling, Detonating, and Dying states. Eligible contacts for priming are the player body and the current targetable aggro drone's hurtbox. Detonation uses separate player and drone checks and deduplicates damage by IDamageable.
+  - BarrelEnemyExplosionController: Owns Inactive, Approaching, Priming, Canceling, Detonating, and Dying states. Eligible priming contacts are the player body and targetable aggro drone hurtbox. OnAttackHitFrame latches HasDetonated = true and immediately calls _enemy.SuppressCollectibleDrops() before applying deduplicated player/drone damage or TakeFullHpDamage(), suppressing collectibles on both standard and elite self-detonations while preserving ExpForKill payout. OnDisable guards _warning != null because a detached warning root can be destroyed before its barrel during scene unload.
   - BarrelEnemyAttackFeedback: Coordinates telegraph feedback during priming on barrel enemies. Drives an infinite DOPunchRotation loop on a dedicated visual pivot (_visualPivot). Collects model renderers and builds MaterialPropertyBlock bindings for _BaseColor / _Color and _EmissionColor. Samples Animator normalized time up to _hitNormalizedTime, advancing a DOTween sequence to lerp colors towards warning tints. Fully resets rotation and restores original colors when cancelled or disabled.
-  - BarrelEnemyDeathHandler: Implements INeedToCompleteBeforeDisable. Manages death and detonation presentation for barrel enemies. Subscribes to Health.OnNoHealth, hides the body, disables collider, makes Rigidbody kinematic, spawns EXP particles, and triggers death VFX and death audio. Includes an explicit watchdog timer (_presentationTimeout, default 5.0s) in LateUpdate: if visual or audio callbacks are dropped, the watchdog automatically forces completion to ensure the pooled enemy is never orphaned.
-  - EnemyDeathHandler: Standard enemy death sequence handler. Implements INeedToCompleteBeforeDisable. Validates positive finite _presentationTimeout (default 5.0s) fail-fast in Awake(). On OnEnable, dynamically counts non-null _deathVfxPlayer and _enemy.AudioClipPlayer subscriptions into _effectsToFinish and subscribes to Health.OnNoHealth. On death, disables collider, sets Rigidbody isKinematic = true, hides visuals, plays death VFX and "Death" SFX, spawns EXP particles via IInWorldSpaceSpawner<ExpParticleSpawner, float>, and fires idempotent OnCompleted once all subscribed effects finish or when LateUpdate()'s _presentationTimeout (5.0s) watchdog elapses.
-  - EnemyDropHandler: Subscribes to Health.OnNoHealth. Fails fast if injected _animationConfig or _gridManager is null. Skips entries where Prefab == null or DropChancePercent <= 0f before rolling RNG. Evaluates configured CollectibleDropEntry drop chance percentages, calculates 360-degree radial scatter positions with height offsets, resolves valid walkable destination points using a 5-tier algorithm (direct target cell, ray-stepping back toward start, start cell, 5-ring spiral search around start cell, or startPos fallback including when WorldGrid is uninitialized), and delegates instantiation to ICollectibleDropNotifier.SpawnCollectible.
+  - BarrelEnemyDeathHandler: Implements INeedToCompleteBeforeDisable. Manages death and detonation presentation for barrel enemies (spawning EXP particles even on self-detonation, deferring synchronous completions to LateUpdate past health dispatch, guarding _warning != null in OnDisable during scene unload, and enforcing _presentationTimeout = 5.0s watchdog).
+  - EnemyDeathHandler: Standard enemy death handler implementing INeedToCompleteBeforeDisable. Validates _presentationTimeout (default 5.0s) fail-fast in Awake(), dynamically counts non-null VFX/audio listeners in OnEnable, and tracks _isDispatchingDeathPresentation around Health_OnNoHealth so synchronous effect completions defer Complete() to LateUpdate rather than resetting Enemy.EliteDropEntries during Health.OnNoHealth dispatch.
+  - EnemyDropHandler: Subscribes to Health.OnNoHealth. Returns early if _enemy.AreCollectibleDropsSuppressed is true (for example self-detonating barrels) or ICollectibleDropSuppressor.AreDropsSuppressed is true (for example Nuke). Uses _enemy.EliteDropEntries exclusively when set (never merging with prefab _dropEntries), fails fast if _animationConfig or _gridManager is null, skips invalid/zero-chance entries, rolls independent chances, resolves walkable scatter targets via the 5-tier grid search, and delegates to ICollectibleDropNotifier.SpawnCollectible.
   - CollectibleDropNotifier: Implements ICollectibleDropNotifier and ICollectibleDropSuppressor. Validates non-null prefab (ArgumentNullException), manages ObjectPool<GameObject> instances per collectible item prefab, kills competing ScaleToAnimationOnEnable tweens via go.transform.DOKill() on checkout, animates drops with a target-bound DOTween Sequence (.SetTarget(go.transform)) combining DOScale (Ease.OutBack) and DOJump to the resolved target position, and listens to ICollectible.OnCollected and IPoolable.OnCanBeReleased to remove _instancePoolMap tracking and recycle items back into their pools.
   - EnemiesOutsidePlayerChunkTeleporter: Every two seconds, computes exact GridPlayerChunk XZ bounds from corner cells (Cells[0, 0] and Cells[Width - 1, Height - 1] expanded by CellSize * 0.5f, aborting safely if playerChunk is invalid or corner cells are null) and selects active, living, movable enemies outside those XZ bounds whose CanBeTeleported passes (respecting the 3.0s unfrozen post-spawn/post-relocation grace window and skipping materializing enemies). It rechecks eligibility before committing, validates supported hidden placements, and calls ResetAfterRelocation() after assignment (clearing movement state and starting a fresh 3.0s grace period). Knockback/falling enemies retain their trajectory and gravity; there is no below-chunk rescue.
   - EnemiesSpawner owns the live enemy registry and one pool per runtime enemy entry. Its IEnemyWaveSpawner and ISwarmEnemySpawner contracts feed the same checkout path. A materializing enemy is already counted and active in the hierarchy, with combat gated. Use the wave and pooling guides for placement, reservation and release contracts.
@@ -169,6 +177,8 @@ Use this guide for regular melee and barrel enemies, including movement, target 
     - EMISSION_COLOR_ID = Shader.PropertyToID("_EmissionColor")
   - EnemyVisualConstants:
     - SHINE_ENABLED_PROPERTY_ID = Shader.PropertyToID("_ShineEnabled")
+    - SHINE_COLOR_PROPERTY_ID = Shader.PropertyToID("_ShineColor")
+    - RIM_COLOR_PROPERTY_ID = Shader.PropertyToID("_RimColor")
     - MATERIALIZE_ENABLED_PROPERTY_ID = Shader.PropertyToID("_MaterializeEnabled")
     - MATERIALIZE_PROGRESS_PROPERTY_ID = Shader.PropertyToID("_MaterializeProgress")
     - MATERIALIZE_MIN_Y_PROPERTY_ID = Shader.PropertyToID("_MaterializeMinY")
@@ -247,6 +257,7 @@ Use this guide for regular melee and barrel enemies, including movement, target 
   - Collectible item drops scattered on enemy death must resolve to a valid walkable cell on WorldGrid.
   - Object pool release must never occur until death presentation sequences (VFX, SFX, and indicators) finish or reach their failsafe watchdog timeout.
   - Knockback paths retain obstacle SphereCasts and can cross world/ground edges. Ordinary falls retain DeathVolume and low-Y death behavior.
+  - Elite checkouts use their exclusive EliteDropEntries table (never merged with prefab drops), hide their world-space crown immediately on Health.OnNoHealth / OnRelease / OnDisable, and retain drop context through synchronous OnNoHealth dispatch because EnemyDeathHandler defers synchronous completion to LateUpdate. Self-detonating standard and elite barrels suppress collectible drops on detonation commitment while keeping ExpForKill payout.
   - External movement speed modifiers applied via IMovementController.SetMovementSpeedMultiplier (such as the 0.6x slow from FireTailsService) must automatically reset to 1.0f in EnemyMovementController.OnEnable(), OnDisable(), and ResetAfterRelocation() so pooled or relocated enemies never retain stale slow multipliers.
   - Spawn candidates require exact support before pool checkout. Swarm spawns with VFX check out the enemy immediately into IsMaterializing state and revalidate walkability and ground support on VFX completion (regardless of camera visibility or player chunk movement during the VFX); if ground support is lost or EnemiesSpawner disables, the materializing enemy returns to its pool via ReturnToPool().
 - Ordering or sequencing guarantees:
@@ -282,45 +293,9 @@ Use this guide for regular melee and barrel enemies, including movement, target 
     3. Adjust animator parameters and watchdog durations in Assets/Scripts/Enemies/Constants/EnemyAnimationConstants.cs.
     4. Adjust suicide bomber defaults in Assets/Scripts/Enemies/Barrel/Constants/BarrelEnemyConstants.cs.
 - Required dependencies and contracts:
-  - Standard enemy prefabs require:
-    - Enemy
-    - EnemyMovementController
-    - EnemyAttackController
-    - EnemyDeathHandler
-    - EnemyDropHandler
-    - EnemyAnimator
-    - EnemyCollisionsController
-    - FlowFieldMovementController
-    - Health
-    - Collider and Rigidbody (isKinematic = true)
-    - VFXPlayer (blood and death VFX)
-    - AudioClipPlayer
-  - Barrel enemy prefabs require:
-    - Enemy
-    - EnemyMovementController
-    - EnemyCollisionsController
-    - BarrelEnemyExplosionController
-    - BarrelEnemyDeathHandler
-    - BarrelEnemyAttackFeedback
-    - CircularTelegraphIndicator
-    - EnemyAnimator
-    - Health
-    - BoxCollider and Rigidbody (isKinematic = true)
-    - VFXPlayer (blood and death VFX)
-    - AudioClipPlayer
-  - Scene DI registrations in DefaultGameplaySceneInstaller:
-    - IOnRandomGridPosSpawner<EnemiesSpawner> (EnemiesSpawner)
-    - ISwarmEnemySpawner (EnemiesSpawner)
-    - IEnemySpawnDifficultyController (EnemiesSpawner)
-    - ICollectibleDropNotifier (CollectibleDropNotifier)
-    - DropAnimationConfiguration
-    - IInWorldSpaceSpawner<ExpParticleSpawner, float> (ExpParticleSpawner)
-    - IInWorldSpaceSpawner<DamageNumbersSpawner, DamageNubmersSpawnerConfig> (DamageNumbersSpawner)
-    - IExplosionVfxPool (ExplosionVfxPool)
-    - IBossEncounterService (BossEncounterService)
-    - IGridManager (GridManager)
-    - Camera (MainCamera)
-    - IPlayerManager (PlayerManager)
+  - Standard enemy prefabs require: Enemy (with inactive _eliteCrown child FaceMainCameraDirection + SpriteRenderer), EnemyTierShineController, EnemyMovementController, EnemyAttackController, EnemyDeathHandler, EnemyDropHandler, EnemyAnimator, EnemyCollisionsController, FlowFieldMovementController, Health, Collider, Rigidbody (isKinematic = true), VFXPlayer (blood and death VFX), and AudioClipPlayer.
+  - Barrel enemy prefabs require: Enemy (with inactive _eliteCrown child outside the attack feedback pivot), EnemyTierShineController, EnemyMovementController, EnemyCollisionsController, BarrelEnemyExplosionController, BarrelEnemyDeathHandler, BarrelEnemyAttackFeedback, CircularTelegraphIndicator, EnemyAnimator, EnemyDropHandler, Health, BoxCollider, Rigidbody (isKinematic = true), VFXPlayer (blood and death VFX), and AudioClipPlayer.
+  - Scene DI registrations in DefaultGameplaySceneInstaller: IOnRandomGridPosSpawner<EnemiesSpawner> / IEnemyWaveSpawner / ISwarmEnemySpawner / IEnemySpawnDifficultyController / IStandardWavePlacement (EnemiesSpawner), IActiveEnemiesProvider (GameplayActiveEnemiesProvider composing EnemiesSpawner and EliteEnemySpawner), EliteSpawnConfigSO, IEliteSpawnDirector (EliteSpawnDirector), IStandardWaveSource (WaveManager), ISwarmPhaseProvider (SwarmSpawner), ICollectibleDropNotifier / ICollectibleDropSuppressor (CollectibleDropNotifier), DropAnimationConfiguration, IInWorldSpaceSpawner<ExpParticleSpawner, float>, IInWorldSpaceSpawner<DamageNumbersSpawner, DamageNubmersSpawnerConfig>, IExplosionVfxPool, IBossEncounterService, IGridManager, Camera, and IPlayerManager.
 - Testing implications:
   - Verify C# compilation:
     dotnet build CarSurvivors.Runtime.csproj -p:BuildProjectReferences=false
@@ -335,6 +310,7 @@ Use this guide for regular melee and barrel enemies, including movement, target 
     - Standard wave enemies spawn off-camera outside player chunk.
     - Swarm enemies spawn inside player chunk with optional spawn VFX.
     - Knockback stops safely at impassable obstacles, crosses world edges, and continues falling without teleporter interruption.
+    - Elite checkouts show gold (Tier 2) or red (Tier 3) shine and world-space crown until death, use exclusive elite drops on combat kills, and suppress collectibles (retaining EXP) on barrel self-detonation or Nuke kills.
     - Attack raycast checks block melee attacks through walls.
     - Barrel enemies trigger priming telegraph indicator upon reaching player contact range.
     - Punch rotation and color/emission transitions play smoothly during barrel attack priming.
