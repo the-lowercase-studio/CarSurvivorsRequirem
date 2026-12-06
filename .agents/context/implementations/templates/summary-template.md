@@ -34,6 +34,12 @@ dotnet build CarSurvivors.Runtime.csproj -p:BuildProjectReferences=false
 - [List of manual test steps executed in Unity Editor play mode or inspector.]
 - [Observations and confirmed behavior.]
 
+## Harness Friction
+
+- Write `None.` if no agent-harness friction occurred during this task.
+- Otherwise list notable recurring issues or rework causes using:
+  - `[Category: DocsDrift | LinterMiss | SkillGap | Tooling | UserCorrection | Environment] [SuggestedLayer: Linter | SystemDoc | Skill | ContextDoc] <concise description of the failure or rework and exact file/command>`
+
 ## Follow-up / Unity Editor Steps
 
 1. [Any inspector assignments, prefab connections, or asset configurations needed in the editor.]

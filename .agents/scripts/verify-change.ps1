@@ -25,10 +25,12 @@ param(
     [switch]$SkipTests,
     [switch]$AllowMainBranch,
     [switch]$StrictWarnings,
-    [switch]$AllowDesignDocs
+    [switch]$AllowDesignDocs,
+    [switch]$SkipTelemetry
 )
 
 $ErrorActionPreference = "Stop"
+$startedAtUtc = [DateTime]::UtcNow
 $repoRoot = (Get-Location).Path
 $normalizedRoot = $repoRoot.Replace("\", "/").TrimEnd("/")
 
@@ -151,9 +153,20 @@ else {
     }
 }
 
+$scopeMode = if ($Files.Count -gt 0) {
+    "ExplicitFiles"
+} elseif ($StagedOnly) {
+    "StagedOnly"
+} else {
+    "WorkingTree"
+}
+
 $results = [System.Collections.Generic.List[object]]::new()
 $hasFailure = $false
 $notices = [System.Collections.Generic.List[string]]::new()
+$buildDiagSet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+$archRuleSet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+$harnessRuleSet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 
 Write-Host "==================================================" -ForegroundColor Cyan
 Write-Host " Car Survivors Validation Harness" -ForegroundColor Cyan
@@ -196,7 +209,8 @@ if ($SkipBuild) {
         if ($buildRes.ExitCode -ne 0 -or $errCount -gt 0 -or $warnCount -gt 0) {
             $buildErrors.Add("$proj failed (exit=$($buildRes.ExitCode), errors=$errCount, warnings=$warnCount)")
             foreach ($line in $buildRes.Output) {
-                if ($line -match "error\s+[A-Z]+\d+|warning\s+[A-Z]+\d+") {
+                if ($line -match "(error|warning)\s+([A-Z]+\d+)") {
+                    [void]$buildDiagSet.Add($Matches[2])
                     Write-Host "  [BUILD] $line" -ForegroundColor Red
                 }
             }
@@ -224,19 +238,18 @@ $csScoped = @($scopeItems | Where-Object {
 $archIssues = [System.Collections.Generic.List[string]]::new()
 if ($csScoped.Count -gt 0) {
     $joinedCsFiles = $csScoped -join ","
-    $prevPref = $ErrorActionPreference
-    $ErrorActionPreference = "Continue"
-    try {
-        if ($StrictWarnings) {
-            & powershell -ExecutionPolicy Bypass -File ".agents/scripts/check-architecture.ps1" -Files $joinedCsFiles -StrictWarnings
-        } else {
-            & powershell -ExecutionPolicy Bypass -File ".agents/scripts/check-architecture.ps1" -Files $joinedCsFiles
-        }
-        $archExit = $LASTEXITCODE
-    } finally {
-        $ErrorActionPreference = $prevPref
+    $archArgs = @("-ExecutionPolicy", "Bypass", "-File", ".agents/scripts/check-architecture.ps1", "-Files", $joinedCsFiles)
+    if ($StrictWarnings) {
+        $archArgs += "-StrictWarnings"
     }
-    if ($archExit -ne 0) {
+    $archRes = Invoke-Native -Executable "powershell" -Arguments $archArgs
+    foreach ($archLine in $archRes.Output) {
+        Write-Host $archLine
+        if ($archLine -match "\[(ARCH\d+)\]") {
+            [void]$archRuleSet.Add($Matches[1])
+        }
+    }
+    if ($archRes.ExitCode -ne 0) {
         $archIssues.Add("check-architecture.ps1 failed for scoped C# files")
     }
 }
@@ -259,13 +272,46 @@ foreach ($item in $scopeItems) {
     }
 }
 
+# Run agent harness health check when operational docs or skills are in scope
+$harnessScoped = @($scopeItems | Where-Object {
+    $_.Path -ieq "AGENTS.md" -or
+    $_.Path -ieq "GEMINI.md" -or
+    $_.Path -ieq ".agents/README.md" -or
+    $_.Path -match "^\.agents/context/[^/]+\.md$" -or
+    $_.Path -match "^\.agents/context/adr/[^/]+\.md$" -or
+    $_.Path -match "^\.agents/context/game-systems/[^/]+\.md$" -or
+    $_.Path -match "^\.agents/skills/"
+} | ForEach-Object { $_.Path })
+
+$checkHarnessPath = Join-Path $repoRoot ".agents\scripts\check-harness.ps1"
+if ($harnessScoped.Count -gt 0 -and (Test-Path $checkHarnessPath)) {
+    $joinedHarnessFiles = $harnessScoped -join ","
+    $harnArgs = @("-ExecutionPolicy", "Bypass", "-File", ".agents/scripts/check-harness.ps1", "-Files", $joinedHarnessFiles)
+    if ($StrictWarnings) {
+        $harnArgs += "-StrictWarnings"
+    }
+    $harnRes = Invoke-Native -Executable "powershell" -Arguments $harnArgs
+    foreach ($harnLine in $harnRes.Output) {
+        Write-Host $harnLine
+        if ($harnLine -match "\[(HARN\d+)\]") {
+            [void]$harnessRuleSet.Add($Matches[1])
+        }
+    }
+    if ($harnRes.ExitCode -ne 0) {
+        $archIssues.Add("check-harness.ps1 failed for scoped operational docs/skills")
+    }
+}
+
 if ($archIssues.Count -gt 0) {
     $hasFailure = $true
     Add-GateResult -List $results -Gate "2. Standards & Arch" -Status "FAIL" -Detail ($archIssues -join "; ")
-} elseif ($csScoped.Count -eq 0) {
-    Add-GateResult -List $results -Gate "2. Standards & Arch" -Status "PASS" -Detail "0 C# files in scope; .agents/ naming checks passed."
+} elseif ($csScoped.Count -eq 0 -and $harnessScoped.Count -eq 0) {
+    Add-GateResult -List $results -Gate "2. Standards & Arch" -Status "PASS" -Detail "0 C# or operational harness files in scope; .agents/ naming checks passed."
 } else {
-    Add-GateResult -List $results -Gate "2. Standards & Arch" -Status "PASS" -Detail "$($csScoped.Count) scoped C# file(s) passed architecture linter."
+    $passParts = [System.Collections.Generic.List[string]]::new()
+    if ($csScoped.Count -gt 0) { $passParts.Add("$($csScoped.Count) scoped C# file(s) passed architecture linter") }
+    if ($harnessScoped.Count -gt 0) { $passParts.Add("$($harnessScoped.Count) operational doc/skill file(s) passed harness check") }
+    Add-GateResult -List $results -Gate "2. Standards & Arch" -Status "PASS" -Detail (($passParts -join "; ") + ".")
 }
 
 # ------------------------------------------------------------------
@@ -646,6 +692,55 @@ if ($notices.Count -gt 0) {
     Write-Host "`nNotices:" -ForegroundColor Yellow
     foreach ($n in $notices) {
         Write-Host "  - $n" -ForegroundColor Yellow
+    }
+}
+
+if (-not $SkipTelemetry) {
+    try {
+        $tmpDir = Join-Path $repoRoot ".agents\context\tmp"
+        if (-not (Test-Path $tmpDir)) {
+            [void](New-Item -ItemType Directory -Path $tmpDir -Force)
+        }
+        $telemetryPath = Join-Path $tmpDir "harness-events.jsonl"
+        $durationMs = [int][Math]::Round(([DateTime]::UtcNow - $startedAtUtc).TotalMilliseconds)
+        $gateRecords = @($results | ForEach-Object {
+            [PSCustomObject]@{
+                gate   = $_.Gate
+                status = $_.Status
+                detail = $_.Detail
+            }
+        })
+        $telemetryEvent = [PSCustomObject]@{
+            schemaVersion        = 1
+            timestampUtc         = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+            branch               = $branchName
+            scopeMode            = $scopeMode
+            scopeFileCount       = $scopeItems.Count
+            flags                = [PSCustomObject]@{
+                skipBuild       = [bool]$SkipBuild
+                skipTests       = [bool]$SkipTests
+                skipUnityEditor = [bool]$SkipUnityEditor
+                strictWarnings  = [bool]$StrictWarnings
+                allowDesignDocs = [bool]$AllowDesignDocs
+            }
+            overallResult        = if ($hasFailure) { "FAIL" } else { "PASS" }
+            durationMs           = $durationMs
+            gates                = $gateRecords
+            buildDiagnosticCodes = @($buildDiagSet | Sort-Object)
+            archRuleIds          = @($archRuleSet | Sort-Object)
+            harnessRuleIds       = @($harnessRuleSet | Sort-Object)
+        }
+        $jsonLine = $telemetryEvent | ConvertTo-Json -Compress -Depth 4
+        Add-Content -Path $telemetryPath -Value $jsonLine -Encoding UTF8
+
+        $maxTelemetryLines = 500
+        $existingLines = @(Get-Content -Path $telemetryPath)
+        if ($existingLines.Count -gt $maxTelemetryLines) {
+            $trimmedLines = $existingLines[($existingLines.Count - $maxTelemetryLines)..($existingLines.Count - 1)]
+            Set-Content -Path $telemetryPath -Value $trimmedLines -Encoding UTF8
+        }
+    } catch {
+        Write-Host "  [TELEMETRY] Warning: failed to record harness event ($($_.Exception.Message))" -ForegroundColor DarkYellow
     }
 }
 

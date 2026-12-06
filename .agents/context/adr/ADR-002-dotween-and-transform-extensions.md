@@ -12,7 +12,7 @@ UI views, damage numbers, feedback animations, and temporary visual effects requ
 
 We standardize UI animations and transform motion using **DOTween** and project extension helpers:
 
-1. **Transform Extensions:** Reuse existing extension methods under `Assets/Scripts/Extensions/TransformTweenExtensions.cs` for common UI and object tweens (pop-in, scale bounce, smooth fade, movement).
+1. **Reusable DOTween Helpers:** Reuse existing DOTween effect components under Assets/Scripts/Effects/ (such as Assets/Scripts/Effects/UIElementEffects.cs and Assets/Scripts/Effects/ScaleToAnimationOnEnable.cs) or concise DOTween sequences for common UI and object tweens (pop-in, scale bounce, smooth fade, movement).
 2. **Lifecycle Safety:** Always kill or complete running tweens when components are disabled or destroyed (`DOKill()`) to avoid operating on destroyed Unity GameObjects.
 3. **No Garbage Update Loops:** Avoid manual `Time.deltaTime` interpolation loops in `Update()` for UI transitions and visual effects when a tween sequence can handle it.
 

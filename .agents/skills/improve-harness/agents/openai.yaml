@@ -1,0 +1,6 @@
+interface:
+  display_name: "Improve Harness"
+  short_description: "Review harness friction and propose validated upgrades"
+  default_prompt: "Use $improve-harness to analyze harness telemetry, friction records, and harness health checks, then propose bounded, pruning-paired upgrades for user approval."
+policy:
+  allow_implicit_invocation: false
