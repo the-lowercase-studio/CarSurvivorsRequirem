@@ -44,7 +44,7 @@ Do not read `.user-docs/` as an operational source of truth for agent reasoning;
 
 - Unity project with C# scripts under `Assets/Scripts/`.
 - Reflex is used for dependency injection. Prefer explicit interfaces and bindings over singleton access or broad scene searches.
-- DOTween is used for animation/tween flows. Reuse existing tween helpers such as `Assets/Scripts/Extensions/TransformTweenExtensions.cs` when appropriate.
+- DOTween is used for animation/tween flows. Reuse existing DOTween UI/effect helpers under `Assets/Scripts/Effects/` (such as `Assets/Scripts/Effects/UIElementEffects.cs` and `Assets/Scripts/Effects/ScaleToAnimationOnEnable.cs`) and ensure `.DOKill()` cleanup on disable/destroy.
 - Universal Render Pipeline, Input System, Cinemachine, Visual Effect Graph, ProBuilder, Unity Test Framework, and NuGetForUnity are listed in `Packages/manifest.json`.
 
 When behavior depends on Unity, Reflex, DOTween, or package-specific APIs, consult official documentation through `.agents/context/technology-documentation.md` before relying on memory.
@@ -93,7 +93,7 @@ Follow `.agents/context/project-coding-standards.md` for detailed rules. The hig
 - Player: `Assets/Scripts/Player/`, including player-owned car code under `Assets/Scripts/Player/Car/`.
 - Enemies and waves: `Assets/Scripts/Enemies/`, `Assets/Scripts/Waves/`.
 - Grid and flow field: `Assets/Scripts/Navigation/GridSystem/`, `Assets/Scripts/Navigation/FlowFieldSystem/`.
-- Skills and projectiles: `Assets/Scripts/Skills/`, `Assets/Scripts/Projectiles/`.
+- Skills and power-ups: `Assets/Scripts/Skills/`, `Assets/Scripts/PowerUps/` (boss projectiles live under their owning folders in `Assets/Scripts/Enemies/Bosses/`).
 - Health, status, damage feedback: `Assets/Scripts/HealthSystem/`, `Assets/Scripts/StatusEffects/`, `Assets/Scripts/DamageNumbers/`.
 - UI and settings: `Assets/Scripts/UI/`, `Assets/Scripts/Settings/`, `Assets/Scripts/ScoreBoard/`.
 - Audio: `Assets/Scripts/Audio/`.
@@ -121,6 +121,7 @@ Use `.agents/skills/` as reusable workflows:
 - `gameplay-spec-writing`: write or review staff-engineer level technical specifications and implementation plans with hard Open Questions gates.
 - `git-commit`: user-only validated commit workflow enforcing technical, architectural, logical, system-docs sync, and `CSR-<number>` branch/commit checks before staging or committing.
 - `git-pr`: user-only GitHub CLI pull request cycle (open PR from committed CSR branch, wait for CI checks, approve and squash-merge without deleting branch, pull `main`, and create next `CSR-<max+1>` branch with unstaged carryover).
+- `improve-harness`: user-only retrospective skill that analyzes local harness telemetry, friction records, and harness health checks to propose and apply bounded, pruning-paired upgrades to `.agents/` scripts, skills, and docs.
 - `pre-commit-evidence`: user-only pre-commit visual verification workflow that evaluates visual provability first and captures Unity Game View or Scene View proof images in `.user-docs/evidences/` without creating a commit.
 - `preserve-coding-standards`: audit and safely fix coding-standard drift in a pointed scope.
 - `reduce-code-volume`: audit and safely reduce code volume/lines of code while keeping code readable and safe.
@@ -141,7 +142,7 @@ When a request matches a skill trigger, read the relevant `SKILL.md` before edit
 
 ## Agent Descriptors
 
-All 30 repository-local skills have an optional Codex descriptor at .agents/skills/<skill-name>/agents/openai.yaml. Each descriptor supplies display_name, short_description, and a default_prompt naming its skill. Invocation policy retains the default except for user-only skills (`git-commit`, `git-pr`, `pre-commit-evidence`, `sync-system-docs-from-implementations`, `unity-write-tests`, `code-testing`, `writing-unit-tests`, `unity-testing`, `unity-testability`, and `test-anti-patterns`, which set `allow_implicit_invocation: false`); descriptors do not grant action authority.
+All repository-local skills have an optional Codex descriptor at .agents/skills/<skill-name>/agents/openai.yaml. Each descriptor supplies display_name, short_description, and a default_prompt naming its skill. Invocation policy retains the default except for user-only skills (`git-commit`, `git-pr`, `improve-harness`, `pre-commit-evidence`, `sync-system-docs-from-implementations`, `unity-write-tests`, `code-testing`, `writing-unit-tests`, `unity-testing`, `unity-testability`, and `test-anti-patterns`, which set `allow_implicit_invocation: false`); descriptors do not grant action authority.
 
 Treat these YAML files as optional UI/default-prompt metadata for compatible tools. The portable workflow source remains each skill's SKILL.md.
 
@@ -211,7 +212,13 @@ To enable the tracked git safety hooks locally on a fresh clone:
 git config core.hooksPath .githooks
 ```
 
-For documentation-only changes, review links and paths for accuracy. A Unity Editor play-mode check is still required for scene wiring, prefab references, visual timing, audio, VFX, balance, and feel.
+For documentation or agent-harness changes (AGENTS.md, GEMINI.md, or files under .agents/), run the harness health validator:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .agents/scripts/check-harness.ps1
+```
+
+A Unity Editor play-mode check is still required for scene wiring, prefab references, visual timing, audio, VFX, balance, and feel.
 
 ## Documentation Maintenance
 
