@@ -71,6 +71,7 @@ It is not responsible for:
   - Assets/Scripts/Interactables/GolemStatue.cs
   - Assets/Scripts/Spawners/MapInteractablesSpawner.cs
   - Assets/Scripts/Spawners/Enemies/EnemiesSpawner.cs
+  - Assets/Scripts/UI/HUD/BossLocationIndicatorsPresenter.cs
   - Assets/Scripts/LevelSystem/Exp/ExpParticleSpawner.cs
   - Assets/Scripts/Enemies/Bosses/BossEncounterService.cs
   - Assets/Scripts/Player/PlayerDeathHandler.cs
@@ -122,7 +123,7 @@ It is not responsible for:
   - Assets/Scripts/ReflexDI/DefaultGameplaySceneInstaller.cs binds scene object references and services:
     - Camera: Main Camera (Camera) and optional CinemachineCombatFollowOffsetController (ICinemachineCombatFollowOffsetController).
     - Player: PlayerManager (IPlayerManager) and child ISkillUpgradePresenter.
-    - UI Presenters & Input Scope: UiInputScope (fail-fast validated), SkillsStatsPresenter (ISkillsStatsPresenter, fail-fast validated), PausePresenter (IPausePresenter, fail-fast validated), PlayerDeathPresenter (IPlayerDeathPresenter), optional DemoThankYouPresenter (IDemoThankYouPresenter), PlayerLevelPresenter (IPlayerLevelPresenter), SkillsVisualPresenter (ISkillsVisualPresenter), TimerPresenter (ITimerPresenter), SwarmNotificationPresenter (ISwarmNotificationPresenter), and optional BossHUDPresenter (IBossHUDPresenter), ArenaLeashWarningPresenter (IArenaLeashWarningPresenter), and PlayerSkillsHUDPresenter (IPlayerSkillsHUDPresenter).
+    - UI Presenters & Input Scope: UiInputScope (fail-fast validated), SkillsStatsPresenter (ISkillsStatsPresenter, fail-fast validated), PausePresenter (IPausePresenter, fail-fast validated), PlayerDeathPresenter (IPlayerDeathPresenter), optional DemoThankYouPresenter (IDemoThankYouPresenter), PlayerLevelPresenter (IPlayerLevelPresenter), SkillsVisualPresenter (ISkillsVisualPresenter), TimerPresenter (ITimerPresenter), SwarmNotificationPresenter (ISwarmNotificationPresenter), and optional BossHUDPresenter (IBossHUDPresenter), ArenaLeashWarningPresenter (IArenaLeashWarningPresenter), and PlayerSkillsHUDPresenter (IPlayerSkillsHUDPresenter). Scene-local presenters with no external callers (such as BossLocationIndicatorsPresenter) consume injected scene/project contracts directly without adding installer bindings.
     - Dev Console: DevConsoleService (IDevConsoleService), and optional DevConsolePresenter (IDevConsolePresenter) and GameplayDevCommandsRegistrar (IGameplayDevCommandsRegistrar).
     - Grid & Skill Upgrade Flow: GridManager (IGridManager) and SkillUpgradeFlow (ISkillUpgradeFlow).
     - Spawners & Collectibles: EnemiesSpawner (IOnRandomGridPosSpawner<EnemiesSpawner>, IEnemyWaveSpawner, ISwarmEnemySpawner, IEnemySpawnDifficultyController, IActiveEnemiesProvider), CollectibleDropNotifier (ICollectibleDropNotifier, ICollectibleDropSuppressor), DropAnimationConfiguration, ExpParticleSpawner (IInWorldSpaceSpawner<ExpParticleSpawner, float>), and ExplosionVfxPool (IExplosionVfxPool, fail-fast validated).

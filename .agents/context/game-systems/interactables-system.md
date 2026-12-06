@@ -128,5 +128,5 @@ It does not own grid coordinate generation or cell walkability logic (owned by G
   - EnemiesSpawnChanceRedistributionSystem: Receives difficulty multiplier increases from totems.
 - Known Behavior & Lifecycle Notes:
   - IncreaseDifficultyTotem validates [Inject] services and binds _interactPromptView in Start() rather than Awake() because MapInteractablesSpawner runs Instantiate(...) synchronously before calling Reflex.Injectors.GameObjectInjector.InjectRecursive.
-  - GolemStatue is placed directly in Assets/Scenes/RuinedBloodCity.unity (injected before Awake() by Reflex SceneScope) and NextStagePortal is instantiated via ReflexPrefabInstantiator.InstantiateInjectedObject (injected before Awake() under an inactive staging parent).
+  - GolemStatue is placed directly in Assets/Scenes/RuinedBloodCity.unity (injected before Awake() by Reflex SceneScope) with a scene-only BossMarkerAnchor child (local Y 2.8) read by BossLocationIndicatorsPresenter (see .agents/context/game-systems/ui-system.md); NextStagePortal is instantiated via ReflexPrefabInstantiator.InstantiateInjectedObject (injected before Awake() under an inactive staging parent).
   - IncreaseDifficultyTotem and GolemStatue world-space prompt elements reside on Layer 17 (Interactables) and use FaceMainCameraDirection.
