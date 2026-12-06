@@ -205,7 +205,7 @@ It is not responsible for:
   - `TerrainLayers` (`Impassable`, `Rough`, `Ground`, `Walkable`, `All`) and `EntityLayers.Enemies` (`Enemy | Boss`) drive physics queries.
   - `DefaultGameplaySceneInstaller` registers `GridManager` as `IGridManager`.
 - Downstream consumers:
-  - EnemyMovementController and ExpParticle consume IFlowFieldMovementController. When chasing a drone, EnemyMovementController chooses the pursuit direction directly and still validates grounded in-bounds steps using IGridManager.WorldGrid and IsValidVoluntaryStep.
+  - EnemyMovementController and ExpParticle consume IFlowFieldMovementController. When chasing a drone, EnemyMovementController chooses the pursuit direction directly and still validates grounded in-bounds steps using IGridManager.WorldGrid and IsValidVoluntaryStep. After knockback ends on grounded impassable cells, EnemyMovementController searches GridDirection.CardinalDirections up to 3 cells along WorldGrid using WorldPosToCellConverter and GroundSupportQuery.TryGetSupportedPosition to walk out cleanly without turning corners (see .agents/context/game-systems/enemies-system.md).
   - `EnemiesSpawner` queries `IGridManager.WorldGrid`, `GridPlayerChunk`, `GridCellsNotVisibleByMainCamera`, `CellStatusDescriber`, and `GroundSupportQuery`.
   - `EnemiesOutsidePlayerChunkTeleporter` reads `IGridManager.GridPlayerChunk` bounds and hidden walkable cells.
   - `EnemyDropHandler` queries `IGridManager.WorldGrid`, `WorldPosToCellConverter`, and `CellStatusDescriber`.
