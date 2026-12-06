@@ -27,12 +27,20 @@ namespace Assets.Scripts.VFX
 
     }
 
+    public interface IVFXPostFinishHandler
+    {
+        void BeginPostFinish(Action onCompleted);
+    }
+
     public class VFXPlayer : MonoBehaviour, IVFXPlayer
     {
         private ParticleSystem[] _particleSystems;
+        private IVFXPostFinishHandler[] _postFinishHandlers;
         private bool _particlesStartedPlaying;
         private float _longestParticleDuration;
         private VFXPlayConfig _vfxPlayConfig;
+        private int _postFinishGeneration;
+        private int _pendingPostFinishCount;
 
         public float LastScheduledDuration { get; private set; }
 
@@ -53,6 +61,14 @@ namespace Assets.Scripts.VFX
         private void Awake()
         {
             _particleSystems = GetComponentsInChildren<ParticleSystem>(includeInactive: true);
+            _postFinishHandlers = GetComponentsInChildren<IVFXPostFinishHandler>(includeInactive: true);
+        }
+
+        private void OnDisable()
+        {
+            CancelInvoke(nameof(OnAllParticlesFinished));
+            _postFinishGeneration++;
+            _pendingPostFinishCount = 0;
         }
 
         public static float CalculateEffectiveDuration(float particleDuration, float simulationSpeed)
@@ -77,10 +93,17 @@ namespace Assets.Scripts.VFX
         public void Play(VFXPlayConfig config)
         {
             _vfxPlayConfig = config;
+            _postFinishGeneration++;
+            _pendingPostFinishCount = 0;
 
             if (_particleSystems == null)
             {
                 _particleSystems = GetComponentsInChildren<ParticleSystem>(includeInactive: true);
+            }
+
+            if (_postFinishHandlers == null)
+            {
+                _postFinishHandlers = GetComponentsInChildren<IVFXPostFinishHandler>(includeInactive: true);
             }
 
             float scale = config != null ? config.Scale : 1f;
@@ -119,6 +142,8 @@ namespace Assets.Scripts.VFX
         public void StopPlayback()
         {
             CancelInvoke(nameof(OnAllParticlesFinished));
+            _postFinishGeneration++;
+            _pendingPostFinishCount = 0;
             _particlesStartedPlaying = false;
             _longestParticleDuration = 0f;
             LastScheduledDuration = 0f;
@@ -170,10 +195,83 @@ namespace Assets.Scripts.VFX
         {
             OnVFXFinished?.Invoke(this, EventArgs.Empty);
 
-            if (_vfxPlayConfig != null && _vfxPlayConfig.DestroyOnEnd)
+            if (_vfxPlayConfig == null || !_vfxPlayConfig.DestroyOnEnd)
+            {
+                return;
+            }
+
+            if (TryStartPostFinishHandlers())
+            {
+                return;
+            }
+
+            Destroy(gameObject);
+        }
+
+        private bool TryStartPostFinishHandlers()
+        {
+            if (!Application.isPlaying)
+            {
+                return false;
+            }
+
+            if (_postFinishHandlers == null)
+            {
+                _postFinishHandlers = GetComponentsInChildren<IVFXPostFinishHandler>(includeInactive: true);
+            }
+
+            int eligibleCount = 0;
+            for (int i = 0; i < _postFinishHandlers.Length; i++)
+            {
+                if (IsEligiblePostFinishHandler(_postFinishHandlers[i]))
+                {
+                    eligibleCount++;
+                }
+            }
+
+            if (eligibleCount == 0)
+            {
+                return false;
+            }
+
+            _postFinishGeneration++;
+            int generation = _postFinishGeneration;
+            _pendingPostFinishCount = eligibleCount;
+
+            for (int i = 0; i < _postFinishHandlers.Length; i++)
+            {
+                IVFXPostFinishHandler handler = _postFinishHandlers[i];
+                if (!IsEligiblePostFinishHandler(handler))
+                {
+                    continue;
+                }
+
+                handler.BeginPostFinish(() =>
+                {
+                    HandlePostFinishCompleted(generation);
+                });
+            }
+
+            return true;
+        }
+
+        private void HandlePostFinishCompleted(int generation)
+        {
+            if (generation != _postFinishGeneration || _pendingPostFinishCount <= 0)
+            {
+                return;
+            }
+
+            _pendingPostFinishCount--;
+            if (_pendingPostFinishCount == 0 && this != null && gameObject != null)
             {
                 Destroy(gameObject);
             }
+        }
+
+        private static bool IsEligiblePostFinishHandler(IVFXPostFinishHandler handler)
+        {
+            return handler is MonoBehaviour behaviour && behaviour != null && behaviour.isActiveAndEnabled;
         }
     }
 }
