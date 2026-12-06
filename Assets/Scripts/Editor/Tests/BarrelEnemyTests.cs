@@ -559,7 +559,13 @@ namespace Assets.Scripts.Editor.Tests
             DropAnimationConfiguration dropConfig = ScriptableObject.CreateInstance<DropAnimationConfiguration>();
             _createdObjects.Add(dropConfig);
 
+            GameObject cameraObject = new GameObject("BarrelTestCamera");
+            cameraObject.SetActive(false);
+            _createdObjects.Add(cameraObject);
+            Camera testCamera = cameraObject.AddComponent<Camera>();
+
             Container container = new ContainerBuilder()
+                .AddSingleton(testCamera)
                 .AddSingleton(playerManager, typeof(IPlayerManager))
                 .AddSingleton(explosionPool, typeof(IExplosionVfxPool))
                 .AddSingleton(expSpawner, typeof(IInWorldSpaceSpawner<ExpParticleSpawner, float>))

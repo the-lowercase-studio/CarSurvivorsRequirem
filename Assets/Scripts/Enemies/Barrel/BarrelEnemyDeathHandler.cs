@@ -113,7 +113,10 @@ namespace Assets.Scripts.Enemies.Barrel
                 _audioClipPlayer.OnAudioClipFinished -= OnAudioFinished;
                 _audioClipPlayer.StopPlayback();
             }
-            _warning.HideReusable();
+            if (_warning != null)
+            {
+                _warning.HideReusable();
+            }
             _hasDeathStarted = false;
             _hasCompleted = false;
             _isWarningComplete = false;

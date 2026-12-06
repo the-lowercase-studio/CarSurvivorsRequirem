@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Assets.Scripts.Enemies.Base;
 using Assets.Scripts.Navigation.GridSystem;
 using Reflex.Attributes;
@@ -29,7 +30,7 @@ namespace Assets.Scripts.Enemies
         [SerializeField] private CollectibleDropEntry[] _dropEntries;
 
         private Enemy _enemy;
-        private readonly System.Collections.Generic.List<CollectibleDropEntry> _chosenDrops = new();
+        private readonly List<CollectibleDropEntry> _chosenDrops = new();
 
         private void Awake()
         {
@@ -48,19 +49,20 @@ namespace Assets.Scripts.Enemies
 
         private void Health_OnNoHealth(object sender, EventArgs e)
         {
-            if (_dropSuppressor != null && _dropSuppressor.AreDropsSuppressed)
+            if (_enemy.AreCollectibleDropsSuppressed || (_dropSuppressor != null && _dropSuppressor.AreDropsSuppressed))
             {
                 return;
             }
 
             _chosenDrops.Clear();
-            if (_dropEntries == null)
+            IReadOnlyList<CollectibleDropEntry> dropEntries = _enemy.EliteDropEntries ?? _dropEntries;
+            if (dropEntries == null)
             {
                 return;
             }
-            for (int i = 0; i < _dropEntries.Length; i++)
+            for (int i = 0; i < dropEntries.Count; i++)
             {
-                CollectibleDropEntry entry = _dropEntries[i];
+                CollectibleDropEntry entry = dropEntries[i];
                 if (entry.Prefab == null || entry.DropChancePercent <= 0f)
                 {
                     continue;

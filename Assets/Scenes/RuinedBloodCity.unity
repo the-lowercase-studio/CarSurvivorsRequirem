@@ -3522,6 +3522,7 @@ GameObject:
   - component: {fileID: 524479612}
   - component: {fileID: 524479613}
   - component: {fileID: 524479614}
+  - component: {fileID: 524479615}
   m_Layer: 0
   m_Name: SceneScope
   m_TagString: Untagged
@@ -3576,6 +3577,8 @@ MonoBehaviour:
   _skillsVisualPresenter: {fileID: 1638983800}
   _gridManager: {fileID: 2116983121}
   _enemiesSpawner: {fileID: 449990457}
+  _eliteEnemySpawner: {fileID: 524479615}
+  _eliteSpawnConfig: {fileID: 11400000, guid: 627acf711a974e19a161e670878a2a0a, type: 2}
   _timerPresenter: {fileID: 2059122252}
   _playerSkillsHUDPresenter: {fileID: 626964455}
   _expParticleSpawner: {fileID: 375309169}
@@ -3601,6 +3604,18 @@ MonoBehaviour:
   _uiInputScope: {fileID: 1588606208}
   _tierVisualThemeController: {fileID: 1364983298}
   _demoThankYouPresenter: {fileID: 1549898917}
+--- !u!114 &524479615
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 524479611}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fab3167fa164a0749af2ba09358efa09, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: CarSurvivors.Runtime::Assets.Scripts.Spawners.Enemies.Elites.EliteEnemySpawner
 --- !u!1 &535997331
 GameObject:
   m_ObjectHideFlags: 0

@@ -28,6 +28,8 @@ It is not responsible for:
   - Assets/Scripts/Enemies/EnemyDropHandler.cs
   - Assets/Scripts/Enemies/CollectibleDropNotifier.cs
   - Assets/Scripts/Enemies/DropAnimationConfiguration.cs
+  - Assets/Scripts/Spawners/Enemies/Elites/EliteSpawnConfigSO.cs
+  - Assets/ScriptableObjects/Enemy/EliteSpawnConfig.asset
 - Prefabs:
   - Assets/Prefabs/Collectibles/SkilCrate.prefab
   - Assets/Prefabs/Collectibles/Nuke.prefab
@@ -77,7 +79,7 @@ It is not responsible for:
   - SkillCrate is a MonoBehaviour implementing ISkillUpgradeCollectible and IPoolable. It tracks _isCollected (reset in OnGet()), checks for player trigger collisions (EntityLayers.Player), fires OnCollected and triggers ReturnToPool at most once per checkout, and kills active transform tweens in OnRelease.
   - PowerUpCollectible is a MonoBehaviour implementing IPowerUpCollectible and IPoolable. Serializes PowerUpType (Nuke = 0, FreezeTimer = 1, BubbleShield = 2, Armor = 3, FireTails = 4) and tracks _isCollected (reset in OnGet()). On trigger contact with EntityLayers.Player, invokes OnCollected and ReturnToPool at most once per checkout, and kills transform tweens in OnRelease.
   - CollectibleDropEntry is a serializable struct configuring prefab, drop chance percentage (0-100%), and spawn Y-offset per enemy drop table entry.
-  - EnemyDropHandler is attached to enemy prefabs. It subscribes to Health.OnNoHealth, validates required injected _animationConfig and _gridManager fail-fast, checks ICollectibleDropSuppressor.AreDropsSuppressed (returning early when drops are suppressed), skips entries with Prefab == null or DropChancePercent <= 0f, rolls independent percentage chances for configured drop entries, resolves walkable grid landing positions (falling back to startPos if WorldGrid is uninitialized), and calls ICollectibleDropNotifier.SpawnCollectible.
+  - EnemyDropHandler is attached to enemy prefabs. It subscribes to Health.OnNoHealth, validates required injected _animationConfig and _gridManager fail-fast, returns early when either local Enemy.AreCollectibleDropsSuppressed (for example self-detonating standard or elite barrels) or global ICollectibleDropSuppressor.AreDropsSuppressed (for example Nuke) is true, selects Enemy.EliteDropEntries exclusively over prefab _dropEntries when present (configured from EliteSpawnConfigSO on elite checkouts), skips entries with Prefab == null or DropChancePercent <= 0f, rolls independent percentage chances, resolves walkable grid landing positions (falling back to startPos if WorldGrid is uninitialized), and calls ICollectibleDropNotifier.SpawnCollectible.
   - CollectibleDropNotifier is a scene service implementing ICollectibleDropNotifier and ICollectibleDropSuppressor, maintaining per-prefab ObjectPool<GameObject> instances. It validates non-null prefabs (ArgumentNullException), handles object instantiation under a parent transform, kills competing ScaleToAnimationOnEnable tweens via go.transform.DOKill() on retrieval, sets initial zero scale, runs a target-bound DOTween Sequence (.SetTarget(go.transform)) combining DOScale and DOJump scatter animations, removes _instancePoolMap tracking prior to pool.Release(go), and routes pickup events to OnSkillUpgradeCollectibleCollected or OnPowerUpCollected.
   - DropAnimationConfiguration is a ScriptableObject storing scatter radius, scale duration, scatter duration, jump power range, and duration multipliers.
 - Key interfaces:
@@ -89,7 +91,7 @@ It is not responsible for:
 - Runtime flow:
   1. DefaultGameplaySceneInstaller binds CollectibleDropNotifier as both ICollectibleDropNotifier and ICollectibleDropSuppressor, and binds DropAnimationConfiguration into the scene container.
   2. On enemy death, Enemy.Health raises OnNoHealth, which triggers EnemyDropHandler.Health_OnNoHealth.
-  3. If ICollectibleDropSuppressor.AreDropsSuppressed is false, EnemyDropHandler evaluates each CollectibleDropEntry. For successful rolls, it calculates a circular scatter angle around the enemy position.
+  3. If both Enemy.AreCollectibleDropsSuppressed and ICollectibleDropSuppressor.AreDropsSuppressed are false, EnemyDropHandler evaluates each CollectibleDropEntry from Enemy.EliteDropEntries (when set on elite checkouts) or the prefab's _dropEntries. For successful rolls, it calculates a circular scatter angle around the enemy position.
   4. EnemyDropHandler calls GetWalkablePosition, testing target position against IGridManager.WorldGrid cell walkability, stepping back towards origin, and performing a 5-cell radius spiral search if blocked.
   5. EnemyDropHandler supplies the prefab, spawn position and resolved landing position to SpawnCollectible. An uninitialized WorldGrid or an exhausted search falls back to the enemy position. The dev command can supply its own target directly.
   6. CollectibleDropNotifier retrieves or creates a pool for the prefab, activates the instance, sets scale to zero, and plays a joined DOTween sequence (DOScale to 1 with Ease.OutBack and DOJump to target position).

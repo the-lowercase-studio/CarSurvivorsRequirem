@@ -14,7 +14,12 @@ namespace Assets.Scripts.Spawners.Swarm
         bool IsSuppressed { get; set; }
     }
 
-    public class SwarmSpawner : MonoBehaviour, ISwarmFreezer
+    public interface ISwarmPhaseProvider
+    {
+        int SwarmRosterIndex { get; }
+    }
+
+    public class SwarmSpawner : MonoBehaviour, ISwarmFreezer, ISwarmPhaseProvider
     {
         [Inject] private readonly ISwarmEnemySpawner _swarmEnemySpawner = null;
         [Inject] private readonly IWaveFreezer _waveFreezer = null;
@@ -58,6 +63,8 @@ namespace Assets.Scripts.Spawners.Swarm
             Warning,
             Spawning
         }
+
+        public int SwarmRosterIndex => _currentSwarmIndex;
 
         public bool IsSuppressed
         {

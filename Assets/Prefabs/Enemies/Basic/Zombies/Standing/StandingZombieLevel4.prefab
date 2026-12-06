@@ -108,6 +108,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[1]'
       value: 
       objectReference: {fileID: 2100000, guid: 0207c3b42b294284b9002c3e6ade9ab1, type: 2}
+    - target: {fileID: 2419458587111483634, guid: 04e28f7e31f150146acd7ba9f4db9b56, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 2.667
+      objectReference: {fileID: 0}
     - target: {fileID: 3241109370320500855, guid: 04e28f7e31f150146acd7ba9f4db9b56, type: 3}
       propertyPath: InitialModule.startSize.scalar
       value: 1.8
@@ -243,6 +247,10 @@ PrefabInstance:
     - target: {fileID: 7972600806242769793, guid: 04e28f7e31f150146acd7ba9f4db9b56, type: 3}
       propertyPath: m_LocalScale.z
       value: 1.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 8582002533834858710, guid: 04e28f7e31f150146acd7ba9f4db9b56, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects:
