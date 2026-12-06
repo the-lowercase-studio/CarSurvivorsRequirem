@@ -6,6 +6,7 @@ using Assets.Scripts.LayerMasks;
 using Assets.Scripts.Skills.PlayerSkills.Drone;
 using Reflex.Attributes;
 using UnityEngine;
+using NavigationGrid = Assets.Scripts.Navigation.GridSystem.Grid;
 
 namespace Assets.Scripts.Enemies.Base
 {
@@ -34,6 +35,8 @@ namespace Assets.Scripts.Enemies.Base
         private Vector3 _knockbackTargetPos;
         private float _knockbackDuration;
         private float _knockbackElapsed;
+        private bool _needsKnockbackRecovery;
+        private Vector3? _knockbackRecoveryTarget;
 
         private float _movementDelayAfterAttack = 0.2f;
         private float _currentMovementDelayAfterAttack;
@@ -45,7 +48,7 @@ namespace Assets.Scripts.Enemies.Base
         {
             get
             {
-                return isActiveAndEnabled && !_isMovementStopped && !_isKnockbackActive
+                return isActiveAndEnabled && !_isMovementStopped && !_isKnockbackActive && !_needsKnockbackRecovery
                     && _verticalVelocity <= 0f && IsOnGround() && (_enemy == null || (!_enemy.IsFrozen && !_enemy.IsMaterializing))
                     && GetCurrentUnfrozenTime() >= _teleportAllowedUnfrozenTime;
             }
@@ -78,6 +81,7 @@ namespace Assets.Scripts.Enemies.Base
             _enemy.EnemyAnimator.OnAttackAnimationEnd -= EnemyAnimator_OnAttackAnimationEnd;
 
             _isKnockbackActive = false;
+            ClearKnockbackRecovery();
             _isMovingToPositionUnrelatedToGrid = false;
             _verticalVelocity = 0f;
             _currentVelocity = Vector3.zero;
@@ -165,6 +169,7 @@ namespace Assets.Scripts.Enemies.Base
             _knockbackTargetPos = pos;
             _knockbackDuration = Mathf.Max(0.001f, adjustedTime);
             _knockbackElapsed = 0f;
+            ClearKnockbackRecovery();
             _isKnockbackActive = true;
             _isMovingToPositionUnrelatedToGrid = true;
         }
@@ -191,6 +196,7 @@ namespace Assets.Scripts.Enemies.Base
             _currentVelocity = Vector3.zero;
             _movementSpeedMultiplier = 1f;
             _isKnockbackActive = false;
+            ClearKnockbackRecovery();
             _isMovingToPositionUnrelatedToGrid = false;
             _knockbackStartPos = transform.position;
             _knockbackTargetPos = transform.position;
@@ -213,6 +219,7 @@ namespace Assets.Scripts.Enemies.Base
         {
             _isMovementStopped = true;
             _isKnockbackActive = false;
+            ClearKnockbackRecovery();
             _isMovingToPositionUnrelatedToGrid = false;
             _verticalVelocity = 0f;
             _currentVelocity = Vector3.zero;
@@ -301,6 +308,7 @@ namespace Assets.Scripts.Enemies.Base
                     _isKnockbackActive = false;
                     _isMovingToPositionUnrelatedToGrid = false;
                     _currentVelocity = Vector3.zero;
+                    _needsKnockbackRecovery = true;
                 }
 
                 return;
@@ -312,6 +320,11 @@ namespace Assets.Scripts.Enemies.Base
 
             if (canMoveOnGrid)
             {
+                if (_needsKnockbackRecovery && HandleKnockbackRecovery(isGrounded))
+                {
+                    return;
+                }
+
                 if (_isMovingToPositionUnrelatedToGrid)
                 {
                     Vector3? movement = MoveToPosition(_currentMovementPositionUnrelatedToGrid);
@@ -400,6 +413,143 @@ namespace Assets.Scripts.Enemies.Base
                     _currentMovementDelayAfterAttack -= Time.fixedDeltaTime;
                 }
             }
+        }
+
+        private bool HandleKnockbackRecovery(bool isGrounded)
+        {
+            if (!isGrounded)
+            {
+                // While falling after knockback, do not steer back toward land.
+                _knockbackRecoveryTarget = null;
+                _currentVelocity = Vector3.zero;
+                return true;
+            }
+
+            NavigationGrid grid = _gridManager.WorldGrid;
+            Vector3 position = transform.position;
+            if (!GroundSupportQuery.IsWithinWorldBounds(grid, position))
+            {
+                ClearKnockbackRecovery();
+                return false;
+            }
+
+            Cell currentCell = WorldPosToCellConverter.GetCellFromGridByWorldPos(grid, position);
+            if (currentCell.Cost < FlowFieldConstants.IMPASSABLE_COST)
+            {
+                ClearKnockbackRecovery();
+                return false;
+            }
+
+            float speed = _enemy.Config.MovementSpeed * _movementSpeedMultiplier;
+            if (speed <= 0f)
+            {
+                return true;
+            }
+
+            if (!_knockbackRecoveryTarget.HasValue
+                || WorldPosToCellConverter.GetCellFromGridByWorldPos(grid, _knockbackRecoveryTarget.Value).Cost
+                    >= FlowFieldConstants.IMPASSABLE_COST)
+            {
+                _knockbackRecoveryTarget = FindKnockbackRecoveryTarget(grid, currentCell, position);
+            }
+
+            if (!_knockbackRecoveryTarget.HasValue)
+            {
+                ClearKnockbackRecovery();
+                _currentVelocity = Vector3.zero;
+                return true;
+            }
+
+            Vector3 target = _knockbackRecoveryTarget.Value;
+            target.y = position.y;
+            Vector3 next = Vector3.MoveTowards(position, target, speed * Time.fixedDeltaTime);
+            if (!HasClearSupportedRecoveryPath(position, next, grid.CellSize))
+            {
+                _knockbackRecoveryTarget = null;
+                _currentVelocity = Vector3.zero;
+                return true;
+            }
+
+            transform.position = next;
+            _currentVelocity = (next - position) / Time.fixedDeltaTime;
+            RotateTowardsMovementDirection(_currentVelocity);
+            return true;
+        }
+
+        private Vector3? FindKnockbackRecoveryTarget(NavigationGrid grid, Cell currentCell, Vector3 position)
+        {
+            Vector3? target = null;
+            float bestDistanceSquared = float.PositiveInfinity;
+            foreach (GridDirection direction in GridDirection.CardinalDirections)
+            {
+                Vector2Int offset = direction.Vector;
+                for (int distance = 1; distance <= EnemyMovementConstants.KNOCKBACK_RECOVERY_MAX_CELLS; distance++)
+                {
+                    Vector2Int index = currentCell.WorldGridPos + offset * distance;
+                    if (index.x < 0 || index.x >= grid.Width || index.y < 0 || index.y >= grid.Height)
+                    {
+                        break;
+                    }
+
+                    Cell candidate = grid.Cells[index.x, index.y];
+                    if (candidate.Cost >= FlowFieldConstants.IMPASSABLE_COST)
+                    {
+                        continue;
+                    }
+
+                    // Keep the lateral coordinate so this route crosses only the intended row or column.
+                    Vector3 candidatePosition = position + Vector3.Scale(candidate.WorldPos - position,
+                        new Vector3(Mathf.Abs(offset.x), 0f, Mathf.Abs(offset.y)));
+                    float distanceSquared = (candidatePosition - position).sqrMagnitude;
+                    if (distanceSquared < bestDistanceSquared && HasClearSupportedRecoveryPath(position, candidatePosition, grid.CellSize))
+                    {
+                        target = candidatePosition;
+                        bestDistanceSquared = distanceSquared;
+                    }
+                    break;
+                }
+            }
+            return target;
+        }
+
+        private bool HasClearSupportedRecoveryPath(Vector3 from, Vector3 to, float cellSize)
+        {
+            Vector3 delta = to - from;
+            float distance = delta.magnitude;
+            if (distance == 0f)
+            {
+                return true;
+            }
+
+            Vector3 origin = from + _obstacleCheckOffset;
+            float radius = EnemyMovementConstants.OBSTACLE_CHECK_RADIUS;
+            if (Physics.CheckSphere(origin, radius, TerrainLayers.Impassable, QueryTriggerInteraction.Ignore)
+                || Physics.SphereCast(origin, radius, delta / distance, out _, distance,
+                    TerrainLayers.Impassable, QueryTriggerInteraction.Ignore))
+            {
+                return false;
+            }
+
+            int samples = Mathf.CeilToInt(distance / Mathf.Min(radius, cellSize * 0.25f));
+            Vector3 previousGround = from;
+            for (int sample = 1; sample <= samples; sample++)
+            {
+                Vector3 point = Vector3.Lerp(from, to, (float)sample / samples);
+                point.y = previousGround.y;
+                if (!GroundSupportQuery.TryGetSupportedPosition(point, out Vector3 ground)
+                    || Mathf.Abs(ground.y - previousGround.y) > EnemyMovementConstants.KNOCKBACK_RECOVERY_MAX_GROUND_HEIGHT_CHANGE)
+                {
+                    return false;
+                }
+                previousGround = ground;
+            }
+            return true;
+        }
+
+        private void ClearKnockbackRecovery()
+        {
+            _needsKnockbackRecovery = false;
+            _knockbackRecoveryTarget = null;
         }
 
         private void EnemyAnimator_OnAttackAnimationEnd(object sender, System.EventArgs e)
