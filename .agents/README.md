@@ -12,7 +12,8 @@ This folder is the vendor-neutral operational source of truth for agent customiz
 - context/implementations/plans/: implementation plans.
 - context/implementations/summaries/: implementation summaries.
 - context/implementations/templates/: standard plan and summary markdown templates.
-- context/tmp/: designated workspace folder for temporary files, scratch scripts, prompt roadmaps, and multi-agent handoff files (gitignored).
+- context/tmp/: designated workspace folder for temporary files, scratch scripts, prompt roadmaps, multi-agent handoff files, and local gitignored harness telemetry/friction ledgers (harness-events.jsonl, harness-friction.jsonl).
+- scripts/: deterministic PowerShell validation scripts (verify-change.ps1, check-architecture.ps1, check-harness.ps1).
 - skills/: reusable multi-step workflows with templates and optional nested vendor descriptors.
 
 ## Discovery Order

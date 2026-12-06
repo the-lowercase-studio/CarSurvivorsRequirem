@@ -92,6 +92,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[1]'
       value: 
       objectReference: {fileID: 2100000, guid: e786230d93c144e4b8dfe830cc9035c0, type: 2}
+    - target: {fileID: 2419458587111483634, guid: 04e28f7e31f150146acd7ba9f4db9b56, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.735
+      objectReference: {fileID: 0}
     - target: {fileID: 3241109370320500855, guid: 04e28f7e31f150146acd7ba9f4db9b56, type: 3}
       propertyPath: InitialModule.startSize.scalar
       value: 1.12

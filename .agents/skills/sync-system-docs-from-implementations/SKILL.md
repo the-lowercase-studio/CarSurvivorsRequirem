@@ -87,9 +87,10 @@ Before updating or creating system documentation, read:
      - Update Integration Notes (upstream dependencies, downstream consumers, and coupling risks) and Known Risks and Open Questions (removing resolved limitations and adding new known limitations or follow-ups).
    - Apply the quality criteria from .agents/skills/agent-docs-review/SKILL.md so the resulting documentation remains detailed, accurate, concise, and immediately useful for future agents.
 
-5. **Verify Documentation Completeness Before Deletion**:
+5. **Verify Documentation Completeness and Preserve Friction Signals Before Deletion**:
    - Confirm that every architectural contract, component, constant, runtime flow, and follow-up from the processed completed plan and summary has been captured in the corresponding .agents/context/game-systems/*-system.md files.
    - Check that all file paths in the updated/created system documents exist in the repository and follow the plain-text relative path rule.
+   - Inspect the `## Harness Friction` section of each processed summary before deleting it. If it contains actionable entries (anything other than empty or `None.`), append a single-line JSON record (`schemaVersion`, `timestampUtc`, `sourceSummary`, `status: "open"`, `entries`) to .agents/context/tmp/harness-friction.jsonl so the feedback survives summary cleanup without polluting git.
 
 6. **Delete Only Processed Completed Plans and Summaries**:
    - Delete only the processed completed plan file(s) from .agents/context/implementations/plans/ and processed summary file(s) from .agents/context/implementations/summaries/.

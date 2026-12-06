@@ -1,3 +1,4 @@
+using System;
 using Assets.Scripts.Enemies;
 using Assets.Scripts.Enemies.Bosses;
 using Assets.Scripts.GameFlow;
@@ -11,6 +12,7 @@ using Assets.Scripts.PowerUps.Nuke;
 using Assets.Scripts.PowerUps.Shield;
 using Assets.Scripts.Skills.UpgradeFlow;
 using Assets.Scripts.Spawners.Enemies;
+using Assets.Scripts.Spawners.Enemies.Elites;
 using Assets.Scripts.Spawners.GridSpace;
 using Assets.Scripts.Spawners.Swarm;
 using Assets.Scripts.Spawners.WorldSpace;
@@ -40,6 +42,10 @@ namespace Assets.Scripts.ReflexDI
         [SerializeField] private SkillsVisualPresenter _skillsVisualPresenter;
         [SerializeField] private GridManager _gridManager;
         [SerializeField] private EnemiesSpawner _enemiesSpawner;
+        [SerializeField, Tooltip("Scene-owned pool and placement owner for next-tier elite enemies.")]
+        private EliteEnemySpawner _eliteEnemySpawner;
+        [SerializeField, Tooltip("Shared elite wave policy and collectible rewards.")]
+        private EliteSpawnConfigSO _eliteSpawnConfig;
         [SerializeField] private TimerPresenter _timerPresenter;
         [SerializeField] private PlayerSkillsHUDPresenter _playerSkillsHUDPresenter;
         [SerializeField] private ExpParticleSpawner _expParticleSpawner;
@@ -75,6 +81,13 @@ namespace Assets.Scripts.ReflexDI
             {
                 throw new System.InvalidOperationException($"[{nameof(DefaultGameplaySceneInstaller)}] _uiInputScope is unassigned.");
             }
+
+            if (_eliteEnemySpawner == null || _eliteSpawnConfig == null || _enemiesSpawner == null
+                || _waveManager == null || _swarmSpawner == null || _mainCamera == null)
+            {
+                throw new InvalidOperationException("Gameplay scene requires elite tuning, an elite spawner, standard wave placement, waves, Swarms, and a camera.");
+            }
+            _eliteSpawnConfig.ValidateConfiguration();
 
             builder.AddSingleton(_uiInputScope);
             //Camera
@@ -141,21 +154,20 @@ namespace Assets.Scripts.ReflexDI
             builder.AddSingleton(typeof(SkillUpgradeFlow), typeof(ISkillUpgradeFlow));
 
             //Spawners
-            builder.AddSingleton(_enemiesSpawner, typeof(IOnRandomGridPosSpawner<EnemiesSpawner>), typeof(IEnemyWaveSpawner));
-            builder.AddSingleton(_enemiesSpawner, typeof(ISwarmEnemySpawner));
-            builder.AddSingleton(_enemiesSpawner, typeof(IEnemySpawnDifficultyController));
-            builder.AddSingleton(_enemiesSpawner, typeof(IActiveEnemiesProvider));
+            builder.AddSingleton(_enemiesSpawner, typeof(IOnRandomGridPosSpawner<EnemiesSpawner>),
+                typeof(IEnemyWaveSpawner), typeof(ISwarmEnemySpawner),
+                typeof(IEnemySpawnDifficultyController), typeof(IStandardWavePlacement));
+            builder.AddSingleton(new GameplayActiveEnemiesProvider(_enemiesSpawner, _eliteEnemySpawner), typeof(IActiveEnemiesProvider));
+            builder.AddSingleton(_eliteSpawnConfig);
+            builder.AddSingleton(typeof(EliteSpawnDirector), typeof(IEliteSpawnDirector));
             builder.AddSingleton(_collectibleDropNotifier, typeof(ICollectibleDropNotifier));
             builder.AddSingleton(_collectibleDropNotifier, typeof(ICollectibleDropSuppressor));
             builder.AddSingleton(_dropAnimationConfiguration);
             builder.AddSingleton(_expParticleSpawner, typeof(IInWorldSpaceSpawner<ExpParticleSpawner, float>));
 
             //Waves & Swarms
-            builder.AddSingleton(_waveManager, typeof(IWaveFreezer));
-            if (_swarmSpawner != null)
-            {
-                builder.AddSingleton(_swarmSpawner, typeof(ISwarmFreezer));
-            }
+            builder.AddSingleton(_waveManager, typeof(IWaveFreezer), typeof(IStandardWaveSource));
+            builder.AddSingleton(_swarmSpawner, typeof(ISwarmFreezer), typeof(ISwarmPhaseProvider));
 
             //Boss Management
             if (_bossEncounterService != null)

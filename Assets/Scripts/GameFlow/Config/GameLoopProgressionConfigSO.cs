@@ -17,6 +17,9 @@ namespace Assets.Scripts.GameFlow.Config
         [Tooltip("Ordered list of gameplay tiers for a run (index 0 = Tier 1, index 1 = Tier 2, etc.).")]
         [SerializeField] private List<LoopTierConfig> _tiers = new();
 
+        [Tooltip("Next tier after the final playable stage. Only its ID and enemy roster are used.")]
+        [SerializeField] private LoopTierConfig _eliteSourceTier;
+
         [Tooltip("Duration in seconds of the DOTween vortex pull/spin/shrink animation on entering NextStagePortal.")]
         [SerializeField, Min(0.1f)] private float _portalVortexDuration = ProgressionConstants.DEFAULT_PORTAL_VORTEX_DURATION;
 
@@ -33,6 +36,61 @@ namespace Assets.Scripts.GameFlow.Config
 
             int clampedIndex = Mathf.Clamp(tierIndex, 0, _tiers.Count - 1);
             return _tiers[clampedIndex];
+        }
+
+        public IReadOnlyList<EnemySpawnInfo> GetNextEliteRoster(int playableTierIndex)
+        {
+            if (playableTierIndex < 0 || _tiers == null || playableTierIndex >= _tiers.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(playableTierIndex), playableTierIndex, "Expected a playable tier index.");
+            }
+
+            LoopTierConfig source = playableTierIndex == _tiers.Count - 1
+                ? _eliteSourceTier
+                : _tiers[playableTierIndex + 1];
+            IReadOnlyList<EnemySpawnInfo> roster = source?.EnemySpawning?.EnemySpawnInfos;
+            if (roster == null || roster.Count == 0)
+            {
+                throw new InvalidOperationException($"'{name}' has no elite source roster for tier index {playableTierIndex + 1}.");
+            }
+
+            return roster;
+        }
+
+        public void ValidateEliteSources()
+        {
+            ValidateConfiguration();
+            if (string.IsNullOrWhiteSpace(_eliteSourceTier?.TierId))
+            {
+                throw new InvalidOperationException($"'{name}' must define an elite source ID at tier index {_tiers.Count}.");
+            }
+
+            for (int i = 0; i < _tiers.Count; i++)
+            {
+                if (string.Equals(_tiers[i].TierId, _eliteSourceTier.TierId, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException($"'{name}' elite source ID '{_eliteSourceTier.TierId}' duplicates playable tier index {i}.");
+                }
+
+                IReadOnlyList<EnemySpawnInfo> roster = GetNextEliteRoster(i);
+                for (int entryIndex = 0; entryIndex < roster.Count; entryIndex++)
+                {
+                    EnemySpawnInfo entry = roster[entryIndex];
+                    if (entry == null || entry.EnemyPrefab == null)
+                    {
+                        throw new InvalidOperationException($"'{name}' elite source tier index {i + 1}, entry {entryIndex} requires an enemy prefab.");
+                    }
+
+                    EnemyConfigSO config = entry.ConfigOverride != null ? entry.ConfigOverride : entry.EnemyPrefab.Config;
+                    if (config == null || !float.IsFinite(config.MaxHealth) || config.MaxHealth <= 0f
+                        || !IsNonNegativeFinite(config.Damage) || !IsNonNegativeFinite(config.ExpForKill)
+                        || !IsNonNegativeFinite(config.MovementSpeed) || !IsNonNegativeFinite(config.RotationSpeed)
+                        || !IsNonNegativeFinite(config.Acceleration))
+                    {
+                        throw new InvalidOperationException($"'{name}' elite source tier index {i + 1}, entry {entryIndex} has an invalid enemy config.");
+                    }
+                }
+            }
         }
 
         public void ValidateConfiguration()
@@ -65,6 +123,11 @@ namespace Assets.Scripts.GameFlow.Config
                     throw new InvalidOperationException($"[{nameof(GameLoopProgressionConfigSO)}] '{name}' tier index {i} has null VisualTheme.");
                 }
             }
+        }
+
+        private static bool IsNonNegativeFinite(float value)
+        {
+            return float.IsFinite(value) && value >= 0f;
         }
     }
 

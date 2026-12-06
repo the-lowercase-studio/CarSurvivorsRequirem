@@ -40,7 +40,7 @@ namespace Assets.Scripts.ReflexDI
                 throw new InvalidOperationException($"[{nameof(ProjectInstaller)}] _progressionConfig is unassigned.");
             }
 
-            _progressionConfig.ValidateConfiguration();
+            _progressionConfig.ValidateEliteSources();
 
             //Input
             builder.AddSingleton(_inputActions);
