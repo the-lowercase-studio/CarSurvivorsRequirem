@@ -113,9 +113,9 @@ namespace Assets.Scripts.Editor.Tests
 
             // Act & Assert
             Assert.AreEqual(0f, config.GetPlateCapacity(-1), TOLERANCE);
-            Assert.AreEqual(20f, config.GetPlateCapacity(0), TOLERANCE);
+            Assert.AreEqual(40f, config.GetPlateCapacity(0), TOLERANCE);
             Assert.AreEqual(40f, config.GetPlateCapacity(1), TOLERANCE);
-            Assert.AreEqual(60f, config.GetPlateCapacity(2), TOLERANCE);
+            Assert.AreEqual(40f, config.GetPlateCapacity(2), TOLERANCE);
             Assert.AreEqual(0f, config.GetPlateCapacity(3), TOLERANCE);
         }
 
@@ -145,24 +145,24 @@ namespace Assets.Scripts.Editor.Tests
 
             // Act & Assert — Level progression 1 -> 2 -> 3
             harness.DropNotifier.RaisePowerUpCollected(PowerUpType.Armor);
-            AssertArmorState(harness, expectedLevel: 1, expectedTotalArmor: 20f, expectedPlateVisibility: new[] { true, false, false });
+            AssertArmorState(harness, expectedLevel: 1, expectedTotalArmor: 40f, new[] { 1f, 0f, 0f });
 
             harness.DropNotifier.RaisePowerUpCollected(PowerUpType.Armor);
-            AssertArmorState(harness, expectedLevel: 2, expectedTotalArmor: 60f, expectedPlateVisibility: new[] { true, true, false });
+            AssertArmorState(harness, expectedLevel: 2, expectedTotalArmor: 80f, new[] { 1f, 1f, 0f });
 
             harness.DropNotifier.RaisePowerUpCollected(PowerUpType.Armor);
-            AssertArmorState(harness, expectedLevel: 3, expectedTotalArmor: 120f, expectedPlateVisibility: new[] { true, true, true });
+            AssertArmorState(harness, expectedLevel: 3, expectedTotalArmor: 120f, new[] { 1f, 1f, 1f });
 
-            // Act & Assert — Pickup while damaged at max level refills all 3 plates (70 -> 120)
-            harness.Service.AbsorbDamage(50f);
-            Assert.AreEqual(70f, harness.Service.CurrentArmorHealth, TOLERANCE);
+            // Act & Assert — Pickup while damaged at max level refills all 3 plates (90 -> 120)
+            harness.Service.AbsorbDamage(30f);
+            Assert.AreEqual(90f, harness.Service.CurrentArmorHealth, TOLERANCE);
             harness.DropNotifier.RaisePowerUpCollected(PowerUpType.Armor);
-            AssertArmorState(harness, expectedLevel: 3, expectedTotalArmor: 120f, expectedPlateVisibility: new[] { true, true, true });
+            AssertArmorState(harness, expectedLevel: 3, expectedTotalArmor: 120f, new[] { 1f, 1f, 1f });
 
             // Act & Assert — Dead player ignores Armor pickup
             harness.Health.DecreaseHealth(100f);
             harness.DropNotifier.RaisePowerUpCollected(PowerUpType.Armor);
-            AssertArmorState(harness, expectedLevel: 0, expectedTotalArmor: 0f, expectedPlateVisibility: new[] { false, false, false });
+            AssertArmorState(harness, expectedLevel: 0, expectedTotalArmor: 0f, new[] { 0f, 0f, 0f });
         }
 
         [Test]
@@ -177,23 +177,22 @@ namespace Assets.Scripts.Editor.Tests
             Assert.AreEqual(-5f, harness.Service.AbsorbDamage(-5f), TOLERANCE);
             Assert.AreEqual(120f, harness.Service.CurrentArmorHealth, TOLERANCE);
 
-            // Act & Assert — Partial hit on Plate 3 (60 - 25 = 35 => total 95)
+            // Act & Assert — Partial hit on Plate 3 (40 - 25 = 15 => total 95)
             float partialOverflow = harness.Service.AbsorbDamage(25f);
             Assert.AreEqual(0f, partialOverflow, TOLERANCE);
-            AssertArmorState(harness, expectedLevel: 3, expectedTotalArmor: 95f, expectedPlateVisibility: new[] { true, true, true });
-            Assert.AreEqual(35f / 60f, harness.PlateFillImages[2].fillAmount, TOLERANCE);
+            AssertArmorState(harness, expectedLevel: 3, expectedTotalArmor: 95f, new[] { 1f, 1f, 0.375f });
 
-            // Act & Assert — Refill then exact break of Plate 3 (60 => Level 2, 60 HP)
+            // Act & Assert — Refill then exact break of Plate 3 (40 => Level 2, 80 HP)
             harness.DropNotifier.RaisePowerUpCollected(PowerUpType.Armor);
-            float exactOverflow = harness.Service.AbsorbDamage(60f);
+            float exactOverflow = harness.Service.AbsorbDamage(40f);
             Assert.AreEqual(0f, exactOverflow, TOLERANCE);
-            AssertArmorState(harness, expectedLevel: 2, expectedTotalArmor: 60f, expectedPlateVisibility: new[] { true, true, false });
+            AssertArmorState(harness, expectedLevel: 2, expectedTotalArmor: 80f, new[] { 1f, 1f, 0f });
 
             // Act & Assert — Refill to 120 HP then cascade overflow (145 => 0 armor, 25 HP overflow)
             harness.DropNotifier.RaisePowerUpCollected(PowerUpType.Armor);
             float cascadeOverflow = harness.Service.AbsorbDamage(145f);
             Assert.AreEqual(25f, cascadeOverflow, TOLERANCE);
-            AssertArmorState(harness, expectedLevel: 0, expectedTotalArmor: 0f, expectedPlateVisibility: new[] { false, false, false });
+            AssertArmorState(harness, expectedLevel: 0, expectedTotalArmor: 0f, new[] { 0f, 0f, 0f });
 
             // Act & Assert — No armor passes full damage through
             Assert.AreEqual(15f, harness.Service.AbsorbDamage(15f), TOLERANCE);
@@ -208,24 +207,24 @@ namespace Assets.Scripts.Editor.Tests
             // Act & Assert — Explicit ClearArmorImmediate
             GrantArmorLevels(harness.DropNotifier, 3);
             harness.Service.ClearArmorImmediate();
-            AssertArmorState(harness, expectedLevel: 0, expectedTotalArmor: 0f, expectedPlateVisibility: new[] { false, false, false });
+            AssertArmorState(harness, expectedLevel: 0, expectedTotalArmor: 0f, new[] { 0f, 0f, 0f });
 
             // Act & Assert — Player OnNoHealth clears armor
             GrantArmorLevels(harness.DropNotifier, 2);
             harness.Health.DecreaseHealth(100f);
-            AssertArmorState(harness, expectedLevel: 0, expectedTotalArmor: 0f, expectedPlateVisibility: new[] { false, false, false });
+            AssertArmorState(harness, expectedLevel: 0, expectedTotalArmor: 0f, new[] { 0f, 0f, 0f });
 
             // Act & Assert — OnDisable clears armor
             SetActiveAndEnable(harness.Health);
             GrantArmorLevels(harness.DropNotifier, 1);
             InvokeLifecycleMethod(harness.Service, "OnDisable");
-            AssertArmorState(harness, expectedLevel: 0, expectedTotalArmor: 0f, expectedPlateVisibility: new[] { false, false, false });
+            AssertArmorState(harness, expectedLevel: 0, expectedTotalArmor: 0f, new[] { 0f, 0f, 0f });
 
             // Act & Assert — OnDestroy clears armor and unsubscribes
             InvokeLifecycleMethod(harness.Service, "OnEnable");
             GrantArmorLevels(harness.DropNotifier, 1);
             InvokeLifecycleMethod(harness.Service, "OnDestroy");
-            AssertArmorState(harness, expectedLevel: 0, expectedTotalArmor: 0f, expectedPlateVisibility: new[] { false, false, false });
+            AssertArmorState(harness, expectedLevel: 0, expectedTotalArmor: 0f, new[] { 0f, 0f, 0f });
 
             harness.DropNotifier.RaisePowerUpCollected(PowerUpType.Armor);
             Assert.AreEqual(0, harness.Service.CurrentLevel);
@@ -243,7 +242,7 @@ namespace Assets.Scripts.Editor.Tests
             // Act & Assert — Priority 0: Portal transition invulnerability blocks all
             harness.DamagedHandler.TakeDamage(50f);
             Assert.AreEqual(0, harness.BubbleShield.AbsorbedCount);
-            Assert.AreEqual(20f, harness.ArmorService.CurrentArmorHealth, TOLERANCE);
+            Assert.AreEqual(40f, harness.ArmorService.CurrentArmorHealth, TOLERANCE);
             Assert.AreEqual(100f, harness.Health.CurrentHealth, TOLERANCE);
             Assert.AreEqual(0, harness.AudioPlayer.OneShotKeys.Count);
 
@@ -251,13 +250,13 @@ namespace Assets.Scripts.Editor.Tests
             harness.DamagedHandler.SetPortalTransitionInvulnerable(false);
             harness.DamagedHandler.TakeDamage(50f);
             Assert.AreEqual(1, harness.BubbleShield.AbsorbedCount);
-            Assert.AreEqual(20f, harness.ArmorService.CurrentArmorHealth, TOLERANCE);
+            Assert.AreEqual(40f, harness.ArmorService.CurrentArmorHealth, TOLERANCE);
             Assert.AreEqual(100f, harness.Health.CurrentHealth, TOLERANCE);
             Assert.AreEqual(0, harness.AudioPlayer.OneShotKeys.Count);
 
             // Act & Assert — Priority 2: Armor absorbs completely when damage <= armor
             harness.BubbleShield.IsActive = false;
-            harness.DamagedHandler.TakeDamage(15f);
+            harness.DamagedHandler.TakeDamage(35f);
             Assert.AreEqual(5f, harness.ArmorService.CurrentArmorHealth, TOLERANCE);
             Assert.AreEqual(100f, harness.Health.CurrentHealth, TOLERANCE);
             Assert.AreEqual(0, harness.AudioPlayer.OneShotKeys.Count);
@@ -284,7 +283,7 @@ namespace Assets.Scripts.Editor.Tests
             harness.DamagedHandler.TakeFullHpDamage();
             Assert.AreEqual(100f, harness.Health.CurrentHealth, TOLERANCE);
             Assert.IsTrue(harness.Health.IsAlive());
-            Assert.AreEqual(60f, harness.ArmorService.CurrentArmorHealth, TOLERANCE);
+            Assert.AreEqual(80f, harness.ArmorService.CurrentArmorHealth, TOLERANCE);
 
             // Act — Full-HP damage outside portal transition
             harness.DamagedHandler.SetPortalTransitionInvulnerable(false);
@@ -524,19 +523,12 @@ namespace Assets.Scripts.Editor.Tests
             RectTransform canvasRect = canvasGo.AddComponent<RectTransform>();
             canvasRect.sizeDelta = new Vector2(1.5f, 0.2f);
 
-            GameObject baseBarGo = new GameObject("HealthBarSlider", typeof(RectTransform));
-            baseBarGo.transform.SetParent(canvasGo.transform, false);
-            RectTransform baseRect = baseBarGo.GetComponent<RectTransform>();
-            baseRect.sizeDelta = new Vector2(1.5f, 0.2f);
-            baseRect.pivot = new Vector2(0.5f, 0.5f);
-
             ArmorPlateItemView[] plateViews = new ArmorPlateItemView[3];
             plateFillImages = new Image[3];
             for (int i = 0; i < 3; i++)
             {
-                GameObject plateGo = new GameObject($"ArmorPlate_{i + 1}", typeof(RectTransform), typeof(Image));
+                GameObject plateGo = new GameObject($"ArmorPlate_{i + 1}", typeof(Slider));
                 plateGo.transform.SetParent(canvasGo.transform, false);
-                Image bgImage = plateGo.GetComponent<Image>();
 
                 GameObject fillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
                 fillGo.transform.SetParent(plateGo.transform, false);
@@ -545,16 +537,14 @@ namespace Assets.Scripts.Editor.Tests
                 fillImage.fillMethod = Image.FillMethod.Horizontal;
 
                 ArmorPlateItemView itemView = plateGo.AddComponent<ArmorPlateItemView>();
-                SetPrivateField(typeof(ArmorPlateItemView), itemView, "_backgroundImage", bgImage);
                 SetPrivateField(typeof(ArmorPlateItemView), itemView, "_fillImage", fillImage);
-                InvokeLifecycleMethod(itemView, "Awake");
+                plateGo.GetComponent<Slider>().fillRect = fillImage.rectTransform;
 
                 plateViews[i] = itemView;
                 plateFillImages[i] = fillImage;
             }
 
             ArmorPlatesView platesView = canvasGo.AddComponent<ArmorPlatesView>();
-            SetPrivateField(typeof(ArmorPlatesView), platesView, "_baseHealthBarRect", baseRect);
             SetPrivateField(typeof(ArmorPlatesView), platesView, "_plateViews", plateViews);
             return platesView;
         }
@@ -604,15 +594,16 @@ namespace Assets.Scripts.Editor.Tests
             ArmorServiceHarness harness,
             int expectedLevel,
             float expectedTotalArmor,
-            bool[] expectedPlateVisibility)
+            float[] expectedPlateFills)
         {
             Assert.AreEqual(expectedLevel, harness.Service.CurrentLevel);
             Assert.AreEqual(expectedLevel > 0, harness.Service.HasArmor);
             Assert.AreEqual(expectedTotalArmor, harness.Service.CurrentArmorHealth, TOLERANCE);
 
-            for (int i = 0; i < expectedPlateVisibility.Length; i++)
+            for (int i = 0; i < expectedPlateFills.Length; i++)
             {
-                Assert.AreEqual(expectedPlateVisibility[i], harness.PlateFillImages[i].transform.parent.gameObject.activeSelf);
+                Assert.IsTrue(harness.PlateFillImages[i].transform.parent.gameObject.activeSelf);
+                Assert.AreEqual(expectedPlateFills[i], harness.PlateFillImages[i].fillAmount, TOLERANCE);
             }
         }
 

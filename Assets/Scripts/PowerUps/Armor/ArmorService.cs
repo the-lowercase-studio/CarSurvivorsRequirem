@@ -28,7 +28,7 @@ namespace Assets.Scripts.PowerUps.Armor
         [SerializeField, Tooltip("Authored armor configuration.")]
         private ArmorConfigSO _config;
 
-        [SerializeField, Tooltip("View component managing player armor plate mini-bars.")]
+        [SerializeField, Tooltip("View component displaying the player's armor sockets.")]
         private ArmorPlatesView _armorPlatesView;
 
         [SerializeField, Tooltip("Optional VFX played when armor absorbs damage.")]
@@ -84,7 +84,7 @@ namespace Assets.Scripts.PowerUps.Armor
         private void Start()
         {
             _armorPlatesView.Initialize(_config);
-            _armorPlatesView.UpdatePlates(_currentLevel, _currentPlateHealth, _config);
+            _armorPlatesView.UpdatePlates(_currentLevel, _currentPlateHealth);
             _hasStarted = true;
             Subscribe();
         }
@@ -159,11 +159,8 @@ namespace Assets.Scripts.PowerUps.Armor
                 }
             }
 
-            if (_armorPlatesView != null)
-            {
-                _armorPlatesView.UpdatePlates(_currentLevel, _currentPlateHealth, _config);
-                _armorPlatesView.PlayDamageShake();
-            }
+            _armorPlatesView.UpdatePlates(_currentLevel, _currentPlateHealth);
+            _armorPlatesView.PlayDamageShake();
 
             if (_damageVfxPlayer != null)
             {
@@ -187,9 +184,9 @@ namespace Assets.Scripts.PowerUps.Armor
                 _currentPlateHealth[i] = 0f;
             }
 
-            if (_armorPlatesView != null && _config != null)
+            if (_hasStarted && _armorPlatesView != null)
             {
-                _armorPlatesView.UpdatePlates(0, _currentPlateHealth, _config);
+                _armorPlatesView.UpdatePlates(0, _currentPlateHealth);
             }
         }
 
@@ -224,10 +221,7 @@ namespace Assets.Scripts.PowerUps.Armor
                 }
             }
 
-            if (_armorPlatesView != null)
-            {
-                _armorPlatesView.UpdatePlates(_currentLevel, _currentPlateHealth, _config);
-            }
+            _armorPlatesView.UpdatePlates(_currentLevel, _currentPlateHealth);
 
             if (_audioClipPlayer != null)
             {
