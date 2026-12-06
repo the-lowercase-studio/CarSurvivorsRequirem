@@ -5026,11 +5026,13 @@ MonoBehaviour:
   m_GameObject: {fileID: 112458741130358099}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 035bf2b47ca046e43b1854e1c4b23e03, type: 3}
+  m_Script: {fileID: 11500000, guid: 7082dd8f1c3a406a9c517fa20f7cf93f, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Assets.Scripts.Effects.GrowShrinkAnimation
-  _animationScaleMultiplier: 1.06
-  _iterationDuration: 1
+  m_EditorClassIdentifier: CarSurvivors.Runtime::Assets.Scripts.Indicators.SpawnIndicatorScaleAnimation
+  _growDuration: 0.2
+  _pulseScaleMultiplier: 1.06
+  _pulseIterationDuration: 1
+  _shrinkDuration: 0.15
 --- !u!4 &4988648310237187151 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2929844805421404919, guid: 4ea5e370179b57b4c9526a134ddf2512, type: 3}
