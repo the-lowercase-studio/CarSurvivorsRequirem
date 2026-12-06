@@ -8,7 +8,7 @@ namespace Assets.Scripts.PowerUps.Config
     public class ArmorConfigSO : ScriptableObject
     {
         [SerializeField, Tooltip("Capacities for each armor plate level (Level 1, Level 2, Level 3).")]
-        private float[] _plateCapacities = new float[] { 20f, 40f, 60f };
+        private float[] _plateCapacities = new float[] { 40f, 40f, 40f };
 
         [SerializeField, Tooltip("Color tint of the armor plate mini-bars.")]
         private Color _plateColor = new Color(0.05f, 0.15f, 0.6f, 1f);

@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: ArmorConfig
   m_EditorClassIdentifier: Assembly-CSharp::Assets.Scripts.PowerUps.Config.ArmorConfigSO
   _plateCapacities:
-  - 20
   - 40
-  - 60
+  - 40
+  - 40
   _plateColor: {r: 0.05, g: 0.15, b: 0.6, a: 1}
   _horizontalOverlapRatio: 0.2
   _verticalStepOffset: 0.025

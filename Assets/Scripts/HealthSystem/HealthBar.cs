@@ -13,6 +13,10 @@ namespace Assets.Scripts.HealthSystem
         [SerializeField] private Health _health;
         [SerializeField] private Image _fillImage;
         [SerializeField] private bool _shakeOnHealthDecrease;
+        [SerializeField, Tooltip("Optional icon tinted by base health, independently of the shield fill override.")]
+        private Image _iconImage;
+        [SerializeField, Tooltip("Optional frame tinted by base health, independently of the shield fill override.")]
+        private Image _frameImage;
 
         private Slider _slider;
         private Tween _shakeTween;
@@ -46,14 +50,14 @@ namespace Assets.Scripts.HealthSystem
             }
 
             ClearColorOverride();
-            _shakeTween?.Kill();
+            _shakeTween?.Kill(complete: true);
             _shakeTween = null;
         }
 
         private void OnDestroy()
         {
             ClearColorOverride();
-            _shakeTween?.Kill();
+            _shakeTween?.Kill(complete: true);
             _shakeTween = null;
         }
 
@@ -91,7 +95,17 @@ namespace Assets.Scripts.HealthSystem
                 return;
             }
 
-            Color gradientColor = _gradient.Evaluate(_health.CurrentHealth / _health.MaxHealth);
+            Color gradientColor = _gradient.Evaluate(Mathf.Clamp01(_health.CurrentHealth / _health.MaxHealth));
+            if (_iconImage != null)
+            {
+                _iconImage.color = gradientColor;
+            }
+
+            if (_frameImage != null)
+            {
+                _frameImage.color = gradientColor;
+            }
+
             _fillImage.color = _hasColorOverride
                 ? Color.Lerp(gradientColor, _overrideColor, _overrideBlend)
                 : gradientColor;

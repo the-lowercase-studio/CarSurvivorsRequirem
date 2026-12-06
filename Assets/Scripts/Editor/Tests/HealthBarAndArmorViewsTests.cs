@@ -20,7 +20,7 @@ namespace Assets.Scripts.Editor.Tests
 
         public enum ArmorPlatesMisconfiguration
         {
-            NullBaseRect,
+            DuplicatePlate,
             NullPlateArray,
             TwoPlatesOnly,
             NullElementInArray
@@ -192,7 +192,7 @@ namespace Assets.Scripts.Editor.Tests
             Assert.AreEqual(0, GetActiveTweenCount(bar.HealthBar.transform));
         }
 
-        [TestCase(ArmorPlatesMisconfiguration.NullBaseRect, TestName = "ArmorPlatesView_Awake_NullBaseRect_ThrowsInvalidOperation")]
+        [TestCase(ArmorPlatesMisconfiguration.DuplicatePlate, TestName = "ArmorPlatesView_Awake_DuplicatePlate_ThrowsInvalidOperation")]
         [TestCase(ArmorPlatesMisconfiguration.NullPlateArray, TestName = "ArmorPlatesView_Awake_NullPlateArray_ThrowsInvalidOperation")]
         [TestCase(ArmorPlatesMisconfiguration.TwoPlatesOnly, TestName = "ArmorPlatesView_Awake_TwoPlateArray_ThrowsInvalidOperation")]
         [TestCase(ArmorPlatesMisconfiguration.NullElementInArray, TestName = "ArmorPlatesView_Awake_NullPlateElement_ThrowsInvalidOperation")]
@@ -206,51 +206,45 @@ namespace Assets.Scripts.Editor.Tests
         }
 
         [Test]
-        public void ArmorPlatesView_Initialize_SetsSiblingOrderProportionalWidthsAndRightToLeftPositions()
+        public void ArmorPlatesView_Initialize_KeepsAuthoredOrderAndStartsWithEmptySockets()
         {
-            // Arrange — 1.5f bar centered at (0,0) with pivot (0.5,0.5) => visual right edge = -0.75f
-            // Plates [20, 40, 60] with overlap 0.2f:
-            //   Plate 1 width = (20/100)*1.5 = 0.30, X = -0.75 + 0.30*0.2 = -0.69, nextEdge = -0.99
-            //   Plate 2 width = (40/100)*1.5 = 0.60, X = -0.99 + 0.60*0.2 = -0.87, nextEdge = -1.47
-            //   Plate 3 width = (60/100)*1.5 = 0.90, X = -1.47 + 0.90*0.2 = -1.29
             ArmorPlatesHarness harness = CreateArmorPlatesHarness(reverseInitialPlateOrder: true);
             ArmorConfigSO config = CreateDefaultArmorConfig();
 
             // Act
             harness.View.Initialize(config);
 
-            // Assert — Sibling order
-            Assert.AreEqual(0, harness.BaseBarRect.GetSiblingIndex());
-            Assert.AreEqual(1, harness.Plates[0].RectTransform.GetSiblingIndex());
-            Assert.AreEqual(2, harness.Plates[1].RectTransform.GetSiblingIndex());
-            Assert.AreEqual(3, harness.Plates[2].RectTransform.GetSiblingIndex());
-
-            // Assert — Layout positions, sizes, colors, fill, and hidden initial state
-            AssertPlateLayoutAndReset(harness.Plates[0], -0.69f, 0f, 0.30f, 0.20f, config.PlateColor);
-            AssertPlateLayoutAndReset(harness.Plates[1], -0.87f, 0f, 0.60f, 0.20f, config.PlateColor);
-            AssertPlateLayoutAndReset(harness.Plates[2], -1.29f, 0f, 0.90f, 0.20f, config.PlateColor);
+            for (int i = 0; i < harness.Plates.Length; i++)
+            {
+                PlateItemHarness plate = harness.Plates[i];
+                Assert.AreEqual(2 - i, plate.GameObject.transform.GetSiblingIndex());
+                AssertColorEqual(config.PlateColor, plate.FillImage.color);
+                Assert.AreEqual(0f, plate.FillImage.fillAmount, TOLERANCE);
+                Assert.IsTrue(plate.GameObject.activeSelf);
+            }
         }
 
         [Test]
-        public void ArmorPlatesView_UpdatePlates_SetsVisibilityAndClampedFill()
+        public void ArmorPlatesView_UpdatePlates_KeepsSocketsVisibleAndClampsFill()
         {
             // Arrange
             ArmorPlatesHarness harness = CreateArmorPlatesHarness(reverseInitialPlateOrder: false);
             ArmorConfigSO config = CreateDefaultArmorConfig();
             harness.View.Initialize(config);
 
-            // Act — Level 2 active: Plate 1 = 20/20 (1.0), Plate 2 = 20/40 (0.5), Plate 3 hidden
-            harness.View.UpdatePlates(2, new[] { 20f, 20f, 60f }, config);
+            // Act — The two active plates render full and half fill; the third stays empty.
+            harness.View.UpdatePlates(2, new[] { 40f, 20f, 40f });
 
             // Assert
             Assert.IsTrue(harness.Plates[0].GameObject.activeSelf);
             Assert.AreEqual(1f, harness.Plates[0].FillImage.fillAmount, TOLERANCE);
             Assert.IsTrue(harness.Plates[1].GameObject.activeSelf);
             Assert.AreEqual(0.5f, harness.Plates[1].FillImage.fillAmount, TOLERANCE);
-            Assert.IsFalse(harness.Plates[2].GameObject.activeSelf);
+            Assert.IsTrue(harness.Plates[2].GameObject.activeSelf);
+            Assert.AreEqual(0f, harness.Plates[2].FillImage.fillAmount, TOLERANCE);
 
             // Act — Out-of-bounds HP values clamp into [0, 1]
-            harness.View.UpdatePlates(2, new[] { 35f, -10f, 0f }, config);
+            harness.View.UpdatePlates(2, new[] { 55f, -10f, 0f });
 
             // Assert
             Assert.AreEqual(1f, harness.Plates[0].FillImage.fillAmount, TOLERANCE);
@@ -277,49 +271,45 @@ namespace Assets.Scripts.Editor.Tests
         }
 
         [Test]
-        public void ArmorPlateItemView_SetupLayout_ConfiguresRectAndRightOrigin()
+        public void ArmorPlateItemView_Initialize_SetsCapacityWithoutChangingAuthoredRectOrOrigin()
         {
             // Arrange
             PlateItemHarness plate = CreatePlateItemHarness("TestPlate", null);
             plate.FillImage.fillOrigin = (int)Image.OriginHorizontal.Left;
+            RectTransform rect = plate.GameObject.GetComponent<RectTransform>();
+            rect.anchoredPosition = new Vector2(-0.69f, 0.1f);
+            rect.sizeDelta = new Vector2(0.30f, 0.20f);
 
             // Act
-            plate.ItemView.SetupLayout(new Vector2(-0.69f, 0.1f), new Vector2(0.30f, 0.20f));
+            plate.ItemView.Initialize(40f, Color.blue);
 
             // Assert
-            Assert.AreEqual(new Vector2(0.5f, 0.5f), plate.RectTransform.anchorMin);
-            Assert.AreEqual(new Vector2(0.5f, 0.5f), plate.RectTransform.anchorMax);
-            Assert.AreEqual(new Vector2(1f, 0.5f), plate.RectTransform.pivot);
-            Assert.AreEqual(-0.69f, plate.RectTransform.anchoredPosition.x, TOLERANCE);
-            Assert.AreEqual(0.1f, plate.RectTransform.anchoredPosition.y, TOLERANCE);
-            Assert.AreEqual(0.30f, plate.RectTransform.sizeDelta.x, TOLERANCE);
-            Assert.AreEqual(0.20f, plate.RectTransform.sizeDelta.y, TOLERANCE);
-            Assert.AreEqual((int)Image.OriginHorizontal.Right, plate.FillImage.fillOrigin);
+            Assert.AreEqual(new Vector2(-0.69f, 0.1f), rect.anchoredPosition);
+            Assert.AreEqual(new Vector2(0.30f, 0.20f), rect.sizeDelta);
+            Assert.AreEqual((int)Image.OriginHorizontal.Left, plate.FillImage.fillOrigin);
+            Assert.AreEqual(40f, plate.GameObject.GetComponent<Slider>().maxValue, TOLERANCE);
         }
 
         [Test]
-        public void ArmorPlateItemView_SetFillAmountColorAndVisibility_UpdatesViewState()
+        public void ArmorPlateItemView_SetHealth_UpdatesFillAndLeavesSocketVisible()
         {
             // Arrange
             PlateItemHarness plate = CreatePlateItemHarness("TestPlate", null);
             Color expectedColor = new Color(0.05f, 0.15f, 0.6f, 1f);
 
             // Act & Assert — Color
-            plate.ItemView.SetColor(expectedColor);
+            plate.ItemView.Initialize(40f, expectedColor);
             AssertColorEqual(expectedColor, plate.FillImage.color);
 
             // Act & Assert — Fill clamping
-            plate.ItemView.SetFillAmount(-0.2f);
+            plate.ItemView.SetHealth(-0.2f);
             Assert.AreEqual(0f, plate.FillImage.fillAmount, TOLERANCE);
-            plate.ItemView.SetFillAmount(0.35f);
+            plate.ItemView.SetHealth(14f);
             Assert.AreEqual(0.35f, plate.FillImage.fillAmount, TOLERANCE);
-            plate.ItemView.SetFillAmount(1.4f);
+            plate.ItemView.SetHealth(56f);
             Assert.AreEqual(1f, plate.FillImage.fillAmount, TOLERANCE);
 
-            // Act & Assert — Visibility
-            plate.ItemView.SetVisible(false);
-            Assert.IsFalse(plate.GameObject.activeSelf);
-            plate.ItemView.SetVisible(true);
+            plate.ItemView.SetHealth(0f);
             Assert.IsTrue(plate.GameObject.activeSelf);
         }
 
@@ -371,33 +361,25 @@ namespace Assets.Scripts.Editor.Tests
             GameObject canvasGo = new GameObject("TestArmorPlatesCanvas", typeof(RectTransform));
             _createdObjects.Add(canvasGo);
 
-            GameObject baseBarGo = new GameObject("HealthBarSlider", typeof(RectTransform));
-            baseBarGo.transform.SetParent(canvasGo.transform, false);
-            RectTransform baseRect = baseBarGo.GetComponent<RectTransform>();
-
             ArmorPlatesView view = canvasGo.AddComponent<ArmorPlatesView>();
             PlateItemHarness plate1 = CreatePlateItemHarness("ArmorPlate_1", canvasGo.transform);
             PlateItemHarness plate2 = CreatePlateItemHarness("ArmorPlate_2", canvasGo.transform);
             PlateItemHarness plate3 = CreatePlateItemHarness("ArmorPlate_3", canvasGo.transform);
 
-            if (misconfiguration == ArmorPlatesMisconfiguration.NullBaseRect)
+            if (misconfiguration == ArmorPlatesMisconfiguration.DuplicatePlate)
             {
-                SetPrivateField(typeof(ArmorPlatesView), view, "_baseHealthBarRect", null);
-                SetPrivateField(typeof(ArmorPlatesView), view, "_plateViews", new[] { plate1.ItemView, plate2.ItemView, plate3.ItemView });
+                SetPrivateField(typeof(ArmorPlatesView), view, "_plateViews", new[] { plate1.ItemView, plate2.ItemView, plate1.ItemView });
             }
             else if (misconfiguration == ArmorPlatesMisconfiguration.NullPlateArray)
             {
-                SetPrivateField(typeof(ArmorPlatesView), view, "_baseHealthBarRect", baseRect);
                 SetPrivateField(typeof(ArmorPlatesView), view, "_plateViews", null);
             }
             else if (misconfiguration == ArmorPlatesMisconfiguration.TwoPlatesOnly)
             {
-                SetPrivateField(typeof(ArmorPlatesView), view, "_baseHealthBarRect", baseRect);
                 SetPrivateField(typeof(ArmorPlatesView), view, "_plateViews", new[] { plate1.ItemView, plate2.ItemView });
             }
             else
             {
-                SetPrivateField(typeof(ArmorPlatesView), view, "_baseHealthBarRect", baseRect);
                 SetPrivateField(typeof(ArmorPlatesView), view, "_plateViews", new[] { plate1.ItemView, null, plate3.ItemView });
             }
 
@@ -408,15 +390,6 @@ namespace Assets.Scripts.Editor.Tests
         {
             GameObject canvasGo = new GameObject("HealthBarCanvas", typeof(RectTransform));
             _createdObjects.Add(canvasGo);
-
-            GameObject baseBarGo = new GameObject("HealthBarSlider", typeof(RectTransform));
-            baseBarGo.transform.SetParent(canvasGo.transform, false);
-            RectTransform baseRect = baseBarGo.GetComponent<RectTransform>();
-            baseRect.anchorMin = new Vector2(0.5f, 0.5f);
-            baseRect.anchorMax = new Vector2(0.5f, 0.5f);
-            baseRect.pivot = new Vector2(0.5f, 0.5f);
-            baseRect.anchoredPosition = Vector2.zero;
-            baseRect.sizeDelta = new Vector2(1.5f, 0.20f);
 
             PlateItemHarness plate1;
             PlateItemHarness plate2;
@@ -436,16 +409,15 @@ namespace Assets.Scripts.Editor.Tests
             }
 
             ArmorPlatesView view = canvasGo.AddComponent<ArmorPlatesView>();
-            SetPrivateField(typeof(ArmorPlatesView), view, "_baseHealthBarRect", baseRect);
             SetPrivateField(typeof(ArmorPlatesView), view, "_plateViews", new[] { plate1.ItemView, plate2.ItemView, plate3.ItemView });
             InvokeLifecycleMethod(view, "Awake");
 
-            return new ArmorPlatesHarness(view, baseRect, new[] { plate1, plate2, plate3 });
+            return new ArmorPlatesHarness(view, new[] { plate1, plate2, plate3 });
         }
 
         private PlateItemHarness CreatePlateItemHarness(string name, Transform parent)
         {
-            GameObject plateGo = new GameObject(name, typeof(RectTransform), typeof(Image));
+            GameObject plateGo = new GameObject(name, typeof(Slider));
             if (parent != null)
             {
                 plateGo.transform.SetParent(parent, false);
@@ -455,8 +427,6 @@ namespace Assets.Scripts.Editor.Tests
                 _createdObjects.Add(plateGo);
             }
 
-            Image bgImage = plateGo.GetComponent<Image>();
-
             GameObject fillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
             fillGo.transform.SetParent(plateGo.transform, false);
             Image fillImage = fillGo.GetComponent<Image>();
@@ -464,11 +434,10 @@ namespace Assets.Scripts.Editor.Tests
             fillImage.fillMethod = Image.FillMethod.Horizontal;
 
             ArmorPlateItemView itemView = plateGo.AddComponent<ArmorPlateItemView>();
-            SetPrivateField(typeof(ArmorPlateItemView), itemView, "_backgroundImage", bgImage);
             SetPrivateField(typeof(ArmorPlateItemView), itemView, "_fillImage", fillImage);
-            InvokeLifecycleMethod(itemView, "Awake");
+            plateGo.GetComponent<Slider>().fillRect = fillImage.rectTransform;
 
-            return new PlateItemHarness(plateGo, plateGo.GetComponent<RectTransform>(), itemView, fillImage);
+            return new PlateItemHarness(plateGo, itemView, fillImage);
         }
 
         private ArmorConfigSO CreateDefaultArmorConfig()
@@ -534,24 +503,6 @@ namespace Assets.Scripts.Editor.Tests
             return null;
         }
 
-        private static void AssertPlateLayoutAndReset(
-            PlateItemHarness plate,
-            float expectedX,
-            float expectedY,
-            float expectedWidth,
-            float expectedHeight,
-            Color expectedColor)
-        {
-            Assert.AreEqual(expectedX, plate.RectTransform.anchoredPosition.x, TOLERANCE);
-            Assert.AreEqual(expectedY, plate.RectTransform.anchoredPosition.y, TOLERANCE);
-            Assert.AreEqual(expectedWidth, plate.RectTransform.sizeDelta.x, TOLERANCE);
-            Assert.AreEqual(expectedHeight, plate.RectTransform.sizeDelta.y, TOLERANCE);
-            Assert.AreEqual(new Vector2(1f, 0.5f), plate.RectTransform.pivot);
-            AssertColorEqual(expectedColor, plate.FillImage.color);
-            Assert.AreEqual(1f, plate.FillImage.fillAmount, TOLERANCE);
-            Assert.IsFalse(plate.GameObject.activeSelf);
-        }
-
         private static void AssertColorEqual(Color expected, Color actual)
         {
             Assert.AreEqual(expected.r, actual.r, TOLERANCE);
@@ -615,13 +566,11 @@ namespace Assets.Scripts.Editor.Tests
         private readonly struct ArmorPlatesHarness
         {
             public readonly ArmorPlatesView View;
-            public readonly RectTransform BaseBarRect;
             public readonly PlateItemHarness[] Plates;
 
-            public ArmorPlatesHarness(ArmorPlatesView view, RectTransform baseBarRect, PlateItemHarness[] plates)
+            public ArmorPlatesHarness(ArmorPlatesView view, PlateItemHarness[] plates)
             {
                 View = view;
-                BaseBarRect = baseBarRect;
                 Plates = plates;
             }
         }
@@ -629,14 +578,12 @@ namespace Assets.Scripts.Editor.Tests
         private readonly struct PlateItemHarness
         {
             public readonly GameObject GameObject;
-            public readonly RectTransform RectTransform;
             public readonly ArmorPlateItemView ItemView;
             public readonly Image FillImage;
 
-            public PlateItemHarness(GameObject gameObject, RectTransform rectTransform, ArmorPlateItemView itemView, Image fillImage)
+            public PlateItemHarness(GameObject gameObject, ArmorPlateItemView itemView, Image fillImage)
             {
                 GameObject = gameObject;
-                RectTransform = rectTransform;
                 ItemView = itemView;
                 FillImage = fillImage;
             }

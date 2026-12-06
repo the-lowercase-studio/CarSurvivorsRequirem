@@ -47,9 +47,9 @@ namespace Assets.Scripts.Editor.Tests
             // Act & Assert
             Assert.DoesNotThrow(() => config.ValidateConfiguration());
             Assert.AreEqual(3, config.MaxLevel);
-            Assert.AreEqual(20f, config.GetPlateCapacity(0), TOLERANCE);
+            Assert.AreEqual(40f, config.GetPlateCapacity(0), TOLERANCE);
             Assert.AreEqual(40f, config.GetPlateCapacity(1), TOLERANCE);
-            Assert.AreEqual(60f, config.GetPlateCapacity(2), TOLERANCE);
+            Assert.AreEqual(40f, config.GetPlateCapacity(2), TOLERANCE);
             Assert.AreEqual(1.5f, config.ReferenceBaseHealthWidth, TOLERANCE);
             Assert.AreEqual(100f, config.ReferenceBaseMaxHealth, TOLERANCE);
             Assert.AreEqual(0.2f, config.HorizontalOverlapRatio, TOLERANCE);
@@ -155,27 +155,27 @@ namespace Assets.Scripts.Editor.Tests
 
         private static void AssertArmorPlatesWiringAndInitialize(ArmorPlatesView platesView, ArmorConfigSO config)
         {
-            RectTransform baseRect = GetPrivateField<RectTransform>(typeof(ArmorPlatesView), platesView, "_baseHealthBarRect");
             ArmorPlateItemView[] plateViews = GetPrivateField<ArmorPlateItemView[]>(typeof(ArmorPlatesView), platesView, "_plateViews");
 
-            Assert.IsNotNull(baseRect);
             Assert.IsNotNull(plateViews);
             Assert.AreEqual(3, plateViews.Length);
-            Assert.AreEqual(0, baseRect.GetSiblingIndex());
 
             for (int i = 0; i < plateViews.Length; i++)
             {
                 Assert.IsNotNull(plateViews[i]);
-                Assert.IsNotNull(GetPrivateField<Image>(typeof(ArmorPlateItemView), plateViews[i], "_backgroundImage"));
-                Assert.IsNotNull(GetPrivateField<Image>(typeof(ArmorPlateItemView), plateViews[i], "_fillImage"));
-                Assert.AreEqual(i + 1, plateViews[i].transform.GetSiblingIndex());
+                Image fill = GetPrivateField<Image>(typeof(ArmorPlateItemView), plateViews[i], "_fillImage");
+                Slider slider = plateViews[i].GetComponent<Slider>();
+                Assert.IsNotNull(fill);
+                Assert.IsNotNull(slider);
+                Assert.AreSame(fill.rectTransform, slider.fillRect);
             }
 
             platesView.Initialize(config);
 
             for (int i = 0; i < plateViews.Length; i++)
             {
-                Assert.IsFalse(plateViews[i].gameObject.activeSelf);
+                Assert.IsTrue(plateViews[i].gameObject.activeSelf);
+                Assert.AreEqual(0f, plateViews[i].GetComponent<Slider>().value, TOLERANCE);
             }
         }
 
