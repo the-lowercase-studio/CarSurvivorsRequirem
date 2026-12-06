@@ -17,6 +17,7 @@ Use this document when changing Mortar Tower or Railgun Tower combat, arena enga
   - Assets/Scripts/Interactables/GolemStatue.cs
   - Assets/Scripts/ReflexDI/DefaultGameplaySceneInstaller.cs
   - Assets/Scripts/UI/HUD/BossHUDPresenter.cs
+  - Assets/Scripts/UI/HUD/BossLocationIndicatorsPresenter.cs
   - Assets/Scripts/UI/HUD/ArenaLeashWarningPresenter.cs
   - Assets/Scripts/Camera/CinemachineCombatFollowOffsetController.cs
 - Attacks and feedback
@@ -64,7 +65,7 @@ Use this document when changing Mortar Tower or Railgun Tower combat, arena enga
 - TowerBossBase registers each footprint cell once in Start and re-registers after a later enable. Release runs on disable and destroy. Cell.AddNavigationBlocker and RemoveNavigationBlocker preserve the underlying terrain cost and other blockers. The Mortar footprint is a bounded 5-by-5 square. Railgun uses the padded bounds of each oriented leg box, leaving the central arch open. ResetEncounter keeps the active footprint.
 - Aim uses the player car. Tower area attacks query EntityLayers.PlayerAndAllies and include triggers for drone hurtboxes. Mortar shells apply damage per overlap collider. MortarBoulderHitbox checks the starting box, uses BoxCastNonAlloc along the actual segment (including elevation), and checks endpoint overlap before teardown. Its sweep, overlap, and trigger fallback share one hit per collider per roll. Stop clears the previous center and hit set and kills the movement and spin tweens. Railgun attack paths deduplicate by damage receiver within their own pass, tick, or impact.
 - TowerBossBase gates state-machine Update and FixedUpdate on freeze. Attack tweens and supported telegraphs use AsFreezable or SetFreezable. The arena leash, perimeter, and camera have separate timing. Preserve their existing cleanup and the difference between scaled pause and Freeze Timer behavior.
-- Keep one encounter source on the HUD. IBossHUDSource supplies actual IHealth, the Tower layout kind, enrage threshold, latched enrage state, and active state. BossHUDPresenter listens to health and presentation events. Title text comes from the arena. BossEncounterService also exposes engaged combat targets separately for drones and Nuke.
+- Keep one encounter source on the HUD. IBossHUDSource supplies actual IHealth, the Tower layout kind, enrage threshold, latched enrage state, and active state. BossHUDPresenter listens to health and presentation events. Title text comes from the arena. BossEncounterService also exposes engaged combat targets separately for drones and Nuke. In Assets/Scenes/RuinedBloodCity.unity, each tower root carries a scene-only BossMarkerAnchor child (local Y 4.8 on MortalTower, 6.7 on RailgunTower) tracked by BossLocationIndicatorsPresenter while active until TowerBossBase deactivates on defeat (see .agents/context/game-systems/ui-system.md).
 - Configure required Railgun leg colliders, rig, pools, beams, and telegraphs on the prefab. RailgunTowerBoss validates them during initialization, and RailgunLinearWaveHitbox validates both pairs of wave visual and telegraph references. MortarTowerBoss needs its authored shell pool to initialize.
 
 ## Extension Points and Integration

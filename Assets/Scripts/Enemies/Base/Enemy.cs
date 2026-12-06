@@ -1,6 +1,7 @@
 using Assets.Scripts.Audio;
 using Assets.Scripts.Collisions;
 using Assets.Scripts.DamageNumbers;
+using Assets.Scripts.Effects;
 using Assets.Scripts.HealthSystem;
 using Assets.Scripts.ObjectLifecycle.Actions;
 using Assets.Scripts.Pooling;
@@ -12,6 +13,7 @@ using Assets.Scripts.StatusEffects;
 using Assets.Scripts.VFX;
 using Reflex.Attributes;
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Assets.Scripts.Enemies.Base
@@ -26,6 +28,8 @@ namespace Assets.Scripts.Enemies.Base
         [SerializeField] private GameObject _visual;
         [Tooltip("Optional component toggling the tier shiny shader effect on enemy body renderers.")]
         [SerializeField] private EnemyTierShineController _tierShineController;
+        [SerializeField, Tooltip("Inactive world-space crown enabled only during an elite checkout.")]
+        private FaceMainCameraDirection _eliteCrown;
 
         private INeedToCompleteBeforeDisable _enemyDeathSequence;
         private EnemyConfigSO _baseConfig;
@@ -45,6 +49,10 @@ namespace Assets.Scripts.Enemies.Base
         public bool IsMaterializing { get; private set; }
         public uint MaterializationToken => _materializationToken;
         public IDroneAggroTarget AggroDroneTarget { get; private set; }
+        public FaceMainCameraDirection EliteCrown => _eliteCrown;
+        public IReadOnlyList<CollectibleDropEntry> EliteDropEntries { get; private set; }
+        public bool IsEliteCheckoutActive { get; private set; }
+        public bool AreCollectibleDropsSuppressed { get; private set; }
 
         public event Action<bool> OnFrozenChanged;
         public event EventHandler OnCanBeReleased;
@@ -102,10 +110,27 @@ namespace Assets.Scripts.Enemies.Base
 
             ClearDroneAggro();
             ResetMaterializationState();
+            DeactivateEliteCrown();
+        }
+
+        public void ConfigureEliteCheckout(Camera camera, IReadOnlyList<CollectibleDropEntry> dropEntries)
+        {
+            EliteDropEntries = dropEntries;
+            IsEliteCheckoutActive = true;
+            Health.OnNoHealth += HideEliteCrownOnDeath;
+            _eliteCrown.Initialize(camera);
+            _eliteCrown.SnapToTargetRotation();
+            _eliteCrown.gameObject.SetActive(true);
+        }
+
+        public void SuppressCollectibleDrops()
+        {
+            AreCollectibleDropsSuppressed = true;
         }
 
         public void OnGet()
         {
+            AreCollectibleDropsSuppressed = false;
             ResetMaterializationState();
             _enemyDeathSequence.OnCompleted += EnemyDeathSequence_OnCompleted;
 
@@ -228,12 +253,16 @@ namespace Assets.Scripts.Enemies.Base
         {
             if (_tierShineController != null)
             {
-                _tierShineController.SetShineEnabled(isEnabled);
+                _tierShineController.SetShineState(isEnabled, Config != null && Config.OverrideShineColors,
+                    Config != null ? Config.ShineColor : Color.white, Config != null ? Config.RimColor : Color.white);
             }
         }
 
         public void OnRelease()
         {
+            DeactivateEliteCrown();
+            EliteDropEntries = null;
+            AreCollectibleDropsSuppressed = false;
             ClearDroneAggro();
             ResetMaterializationState();
             _enemyDeathSequence.OnCompleted -= EnemyDeathSequence_OnCompleted;
@@ -333,6 +362,23 @@ namespace Assets.Scripts.Enemies.Base
         private void HandleFrozenChanged(bool isFrozen)
         {
             OnFrozenChanged?.Invoke(isFrozen);
+        }
+
+        private void DeactivateEliteCrown()
+        {
+            if (!IsEliteCheckoutActive)
+            {
+                return;
+            }
+
+            IsEliteCheckoutActive = false;
+            Health.OnNoHealth -= HideEliteCrownOnDeath;
+            _eliteCrown.gameObject.SetActive(false);
+        }
+
+        private void HideEliteCrownOnDeath(object sender, EventArgs e)
+        {
+            _eliteCrown.gameObject.SetActive(false);
         }
 
         private void EnemyDeathSequence_OnCompleted(object sender, EventArgs e)

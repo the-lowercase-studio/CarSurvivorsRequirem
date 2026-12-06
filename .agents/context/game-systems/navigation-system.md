@@ -59,6 +59,7 @@ It is not responsible for:
   - Assets/Scripts/Enemies/Base/EnemiesOutsidePlayerChunkTeleporter.cs
   - Assets/Scripts/Enemies/EnemyDropHandler.cs
   - Assets/Scripts/Spawners/Enemies/EnemiesSpawner.cs
+  - Assets/Scripts/Spawners/Enemies/Elites/EliteEnemySpawner.cs
   - Assets/Scripts/Spawners/MapInteractablesSpawner.cs
   - Assets/Scripts/LevelSystem/Exp/ExpParticle.cs
   - Assets/Scripts/Enemies/Bosses/Golem/GolemBoss.cs
@@ -101,7 +102,7 @@ It is not responsible for:
     - `GroundSupportQuery`: validates half-open world bounds (`IsWithinWorldBounds`) and vertical support (`TryGetSupportedPosition`).
     - `CellStatusDescriber.IsWalkable`: returns `cell.Cost < byte.MaxValue`.
     - `CellCameraVisibilityChecker.IsCellVisibleFromCamera`: checks `camera.WorldToViewportPoint` (`0 <= x <= 1`, `0 <= y <= 1`, `z > 0`).
-    - `GridCellsNotVisibleByMainCamera`: samples walkable supported cells (with optional camera-visibility and `EntityLayers.Enemies` occupancy filtering) inside a grid or in an expanding buffer ring outside `GridPlayerChunk`.
+    - `GridCellsNotVisibleByMainCamera`: samples walkable supported cells (with optional camera-visibility and `EntityLayers.Enemies` occupancy filtering) inside a grid or in an expanding buffer ring outside `GridPlayerChunk`. Exposes `FillRandomWalkableCellsOutsidePlayerChunk(..., List<Cell> cells, ...)` for caller-owned zero-allocation candidate buffers (wrapped by `GetRandomWalkableCellsOutsidePlayerChunk` and consumed by `EnemiesSpawner.CollectCandidates` / `EliteEnemySpawner`).
   - Debug helpers (`#if DEBUG`): `GridDebug` draws `Debug.DrawLine` cell borders (world grid at Y = 0, player chunk at Y = `0.2f`, blocked cells highlighted); `FlowFieldDebug` creates and reuses `TextMeshPro` cell labels under `_debugInfoHolder` for `CostField`, `IntegrationField`, and `FlowField` modes.
 - Key interfaces:
   - `IGridManager` (colocated in GridManager.cs): exposes `DestinationCell`, `GridPlayerChunk`, and `WorldGrid`.
@@ -150,7 +151,7 @@ It is not responsible for:
      - `CalculateDesiredMovementDirection()` returns `(gridDir + _separationVector).normalized` when `gridDir != Vector3.zero`, `_separationVector * 0.1f` when `gridDir == Vector3.zero` and separation is non-zero, or `Vector3.zero`.
      - `ExpParticle` moves directly via `MoveOnFlowFieldGrid(speed)`. `EnemyMovementController` uses `CalculateDesiredMovementDirection()`, applies enemy acceleration/multipliers, and validates grounded movement inside world bounds with `IsValidVoluntaryStep`, falling back to `GetFlowDirection()` or halting horizontally on invalid internal steps.
   5. Placement and spatial queries:
-     - EnemiesSpawner asks for hidden candidates in clipped expanding rings outside the chunk for standard waves. Each newly expanded ring is scanned once. A cell can contribute multiple free occupancy slots. Placement revalidates walkability, grid membership, exact support, and occupancy including pending swarm reservations. Swarms use inside-chunk queries and allow visible cells.
+     - EnemiesSpawner and EliteEnemySpawner (via IStandardWavePlacement.CollectCandidates / FillRandomWalkableCellsOutsidePlayerChunk) ask for hidden candidates in clipped expanding rings outside the chunk for standard and elite waves. Each newly expanded ring is scanned once. A cell can contribute multiple free occupancy slots. Placement revalidates walkability, grid membership, exact support, and occupancy including pending swarm reservations. Swarms use inside-chunk queries and allow visible cells.
      - `EnemiesOutsidePlayerChunkTeleporter` checks corner-cell `GridPlayerChunk` XZ bounds (`Cells[0, 0]` and `Cells[Width - 1, Height - 1]` expanded by `CellSize * 0.5f`) and relocates eligible enemies to hidden supported chunk cells.
      - `MapInteractablesSpawner`, `EnemyDropHandler`, `GolemBoss` (`DeathVolume` recovery), `MortarTowerBoss`, `RailgunTowerBoss`, `GolemStatue`, and `CircularTelegraphIndicator` query `IGridManager.WorldGrid`, `WorldPosToCellConverter`, `CellStatusDescriber`, and `GroundSupportQuery`.
 

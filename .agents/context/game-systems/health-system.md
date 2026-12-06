@@ -22,6 +22,11 @@ It does not own damage calculation, target selection, enemy/player death present
   - Assets/Prefabs/Skills/Drone/Drone.prefab
   - Assets/Prefabs/Collectibles/Armor.prefab
   - Assets/ScriptableObjects/Collectibles/PowerUps/ArmorConfig.asset
+  - Assets/Imported/Images/UI/Health/HP_BAR_PLAYER.png
+  - Assets/Imported/Images/UI/Health/HP_BAR_PLAYER_ARMOR.png
+  - Assets/Imported/Images/UI/Health/PlayerHealthWithArmorsReference.png
+- Editor tooling:
+  - Assets/Scripts/Editor/Tools/ArmorWiringTool.cs
 - Automated tests:
   - Assets/Scripts/Editor/Tests/HealthTests.cs
   - Assets/Scripts/Editor/Tests/RegenativeHealthTests.cs
@@ -63,9 +68,9 @@ It does not own damage calculation, target selection, enemy/player death present
 - Core components:
   - Health is the base MonoBehaviour implementation of IHealth. It stores MaxHealth, CurrentHealth, alive state (_isAlive), and the events used by gameplay and UI.
   - RegenativeHealth inherits Health and adds timed automatic healing through Update and AdvanceRegeneration(float deltaTime) when current health is below max health. It heals the owning health component. ArmorService owns player armor plates.
-  - HealthBar requires a Unity Slider, reads a serialized Health reference, synchronizes slider max/value from MaxHealth/CurrentHealth and applies the gradient fill color via SyncHealthDisplay() in both OnEnable and UpdateSlider_OnHealthChanged, supports external fill color overrides (SetColorOverride and ClearColorOverride used by BubbleShieldService), and shakes on health decrease through DOTween using HealthConstants.
-  - ArmorPlatesView is attached to the player's world-space HealthBarCanvas alongside HealthBar. It validates a serialized _baseHealthBarRect and an array of 3 ArmorPlateItemView elements in Awake(), computes proportional plate widths from ArmorConfigSO, positions plates on the screen-right side of the health bar at the same vertical center height, enforces Canvas sibling indices so newer plates render on top of older plates, updates plate visibility and fill ratios, and triggers DOTween position shake feedback on armor hits.
-  - ArmorPlateItemView represents an individual armor plate mini-bar with a background Image and a horizontally filled foreground Image (_fillImage.fillOrigin = Image.OriginHorizontal.Right) that depletes from the outer right edge inward toward the base health bar.
+  - HealthBar requires a Unity Slider, reads a serialized Health reference, synchronizes slider max/value from MaxHealth/CurrentHealth and applies the base-health gradient via SyncHealthDisplay() in both OnEnable and UpdateSlider_OnHealthChanged, tints optional _iconImage and _frameImage targets alongside _fillImage (on Assets/Prefabs/UI/HealthBarCanvas.prefab, the base-health gradient transitions white at full HP -> yellow midpoint -> red at zero HP; non-player callers such as Drone leave _iconImage and _frameImage unassigned), supports external fill-only color overrides (SetColorOverride and ClearColorOverride used by BubbleShieldService, leaving _iconImage and _frameImage on the base-health gradient), and shakes on health decrease through DOTween using HealthConstants.
+  - ArmorPlatesView is attached to the player's world-space Assets/Prefabs/UI/HealthBarCanvas.prefab alongside HealthBar. It validates exactly ArmorConstants.MAX_ARMOR_LEVEL (3) distinct, non-null authored ArmorPlateItemView references ordered screen-left-to-right in Awake(), configures each socket slider's capacity and armor color in Initialize(ArmorConfigSO), updates slider values via UpdatePlates(currentLevel, plateHealth) while keeping empty sockets active (0 fill over the shared housing cutouts), and triggers DOTween position shake feedback on armor hits. All socket positions, housing proportions, and draw order are prefab-authored rather than procedurally positioned at runtime.
+  - ArmorPlateItemView requires a same-object read-only Unity Slider and an explicitly assigned horizontal Filled _fillImage (validated against _slider.fillRect in Initialize). It configures _slider.maxValue = capacity and _fillImage.color = color once, then updates fill via _slider.SetValueWithoutNotify(currentHealth) without mutating armor state or firing slider callbacks.
   - IHealthy is a narrow provider interface for objects that expose an IHealth reference.
   - IDamageable is the status-affectable contract used by attackers and helpers. Its implementations decide how incoming damage maps to shields, armor, health, VFX, audio, and presentation.
 - Key interfaces:
@@ -102,13 +107,11 @@ It does not own damage calculation, target selection, enemy/player death present
     4. If remaining damage <= 0f, float.IsNaN(damage), or !_playerManager.Health.IsAlive(), returns before reducing base health.
     5. Reduces base player health via ApplyHealthDamage(damage) (which calls _playerManager.Health.DecreaseHealth(damage) normally, or clamps health reduction to Mathf.Min(PlayerDamageConstants.GOD_MODE_MIN_HEALTH, MaxHealth) = 1f when IRunSessionService.IsGodModeEnabled is true), plays damage audio/VFX, and shakes the car visual scale.
   - PlayerDamagedHandler.TakeFullHpDamage respects portal invulnerability. Otherwise it clears armor immediately when present and applies MaxHealth damage directly, bypassing shield and god mode. ArmorService removes pickup and death subscriptions and clears plates on disable. Re-enable restores subscriptions after initial Start setup.
-  - ArmorPlatesView Layout and Layering Flow:
-    1. Because HealthBarCanvas uses FaceMainCameraDirection with local +Z facing the camera, local +X maps to screen-left and local -X maps to screen-right.
-    2. ArmorPlatesView.Initialize(ArmorConfigSO) computes baseVisualRightEdge = _baseHealthBarRect.anchoredPosition.x - (baseWidth * _baseHealthBarRect.pivot.x) and baseCenterY.
-    3. Each plate width is scaled proportionally to its capacity: plateWidth = (capacity / ReferenceBaseMaxHealth) * ReferenceBaseHealthWidth (yielding widths 0.30, 0.60, and 0.90 for 20, 40, and 60 HP capacities against a 1.5-unit 100 HP bar).
-    4. Plates step toward screen-right (local -X) with pivot (1f, 0.5f), overlapping the previous element by plateWidth * HorizontalOverlapRatio at the exact same vertical height (posY = baseCenterY).
-    5. Sibling order is enforced via SetSiblingIndex(baseSiblingIndex + 1 + i) so Plate 1 renders on top of HealthBarSlider, Plate 2 renders on top of Plate 1, and Plate 3 renders on top of Plate 2.
-    6. ArmorPlateItemView sets _fillImage.fillOrigin = (int)Image.OriginHorizontal.Right so damage depletes from the outer right edge inward.
+  - Player Health Bar and Armor Socket Presentation Flow:
+    1. Assets/Prefabs/UI/HealthBarCanvas.prefab authors the fixed layout using slices from Assets/Imported/Images/UI/Health/HP_BAR_PLAYER_ARMOR.png (neutral housing slice HP_BAR_PLAYER_BACKROUND [exact imported spelling] and three socket fill slices HP_BAR_PLAYER_ARMOR_PLATE_1..3) above the base HP assembly from Assets/Imported/Images/UI/Health/HP_BAR_PLAYER.png (HP_BAR_PLAYER_ICON engine icon, HP_BAR_PLAYER_BACKGROUND frame, neutral HP_BAR_PLAYER_FILL_BACKGROUND empty track, and HP_BAR_PLAYER_FILL).
+    2. The prefab's visual subhierarchy compensates for FaceMainCameraDirection billboard orientation so the engine icon renders upright on screen-left, armor sockets fill 1 -> 2 -> 3 screen-left-to-right, and all four non-interactable, handle-free, non-raycast horizontal Filled sliders recede screen-right-to-left as damage is taken.
+    3. ArmorService.Start() calls ArmorPlatesView.Initialize(ArmorConfigSO) to set each socket's capacity (40 HP each; 120 HP cumulative) and dark-blue plate color, then calls UpdatePlates(0, _currentPlateHealth) so all three empty sockets stay visible with zero fill.
+    4. HealthBar applies the white -> yellow -> red gradient to _iconImage, _frameImage, and _fillImage; BubbleShieldService overrides and blinks _fillImage only while _iconImage, _frameImage, and armor sliders retain their own tints. Clearing the shield override restores _fillImage to the current base-health gradient.
   - PlayerDeathHandler listens to Health.OnNoHealth, hides the player visual, disables non-wheel colliders, plays death VFX, then enables the death screen after the VFX finishes.
 
 ## Rules and Invariants
@@ -120,7 +123,8 @@ It does not own damage calculation, target selection, enemy/player death present
   - IncreaseHealth and regeneration preserve the dead state. CombatDrone explicitly resets health at respawn.
   - Enemy health max is configured from EnemyConfigSO.MaxHealth on pool get. Player health and regeneration values are configured on the player RegenativeHealth component.
   - HealthBar depends on a concrete serialized Health reference, not IHealth, because Unity serializes the component reference.
-  - ArmorPlatesView must fail fast in Awake() with InvalidOperationException if _baseHealthBarRect is null or if _plateViews does not contain exactly ArmorConstants.MAX_ARMOR_LEVEL (3) non-null ArmorPlateItemView references.
+  - ArmorPlatesView must fail fast in Awake() with InvalidOperationException if _plateViews does not contain exactly ArmorConstants.MAX_ARMOR_LEVEL (3) distinct non-null ArmorPlateItemView references; ArmorPlateItemView.Initialize fails fast if _fillImage is null or does not match _slider.fillRect.
+  - All four player health/armor Sliders must remain non-interactable, handle-free, excluded from UI navigation, and raycastTarget == false; empty armor sockets stay active with value 0 rather than toggling GameObject activity.
   - Both HealthBar and ArmorPlatesView must kill active DOTween shake tweens in OnDisable() and OnDestroy().
 - Ordering or sequencing guarantees:
   - Enemy damage feedback requests a popup before applying health loss. Blood VFX follows only while the enemy remains alive. Health validates finite positive deltas, while the player sends normal incoming damage through shield and armor before reaching that guard.
@@ -143,23 +147,23 @@ It does not own damage calculation, target selection, enemy/player death present
   - Add new damage producers through IDamageable.TakeDamage rather than calling concrete player or enemy implementations directly.
   - Add local UI reactions by subscribing to OnHealthChanged, OnHealthDecreased, or OnHealthIncreased.
   - Add specialized health behavior by deriving from Health only when the existing reset and event semantics remain valid.
-  - Re-wire or update HealthBarCanvas armor plate hierarchy in the Unity Editor using Tools/Armor/Wire Armor Power-Up in Assets/Scripts/Editor/Tools/ArmorWiringTool.cs.
+  - Validate the authored HealthBarCanvas prefab and wire scene ArmorService / DefaultGameplaySceneInstaller / GameplayDevCommandsRegistrar references in the Unity Editor using Tools/Armor/Wire Armor Power-Up in Assets/Scripts/Editor/Tools/ArmorWiringTool.cs (validates ArmorPlatesView, HealthBar, _iconImage/_frameImage sprites, 3 distinct ArmorPlateItemView sockets, and horizontal Filled Slider fill wiring without rebuilding legacy procedural overlays).
 - Required dependencies and contracts:
   - Objects exposing IHealthy must have a component that implements IHealth available when their aggregate Awake runs.
   - Player setup currently requires RegenativeHealth through PlayerManager.
   - Enemy prefabs are expected to provide an IHealth component so Enemy.Awake can cache it.
-  - HealthBar needs a valid Slider, serialized Health, fill Image, and gradient.
-  - ArmorPlatesView requires _baseHealthBarRect and 3 ArmorPlateItemView references wired on Assets/Prefabs/UI/HealthBarCanvas.prefab.
+  - HealthBar needs a valid Slider, serialized Health, fill Image, and gradient (plus _iconImage and _frameImage on Assets/Prefabs/UI/HealthBarCanvas.prefab).
+  - ArmorPlatesView requires 3 distinct ArmorPlateItemView references (each with a same-object Slider wired to a horizontal Filled _fillImage) authored on Assets/Prefabs/UI/HealthBarCanvas.prefab.
   - DOTween is required for health bar and armor plate shake behavior.
 - Testing implications:
   - Targeted compilation uses dotnet build CarSurvivors.Runtime.csproj -p:BuildProjectReferences=false.
   - Existing EditMode coverage under the test execution policy in AGENTS.md
     - Assets/Scripts/Editor/Tests/HealthTests.cs covers initialization, clamping, events, dead-state guards, input validation, and live max-health changes.
     - Assets/Scripts/Editor/Tests/RegenativeHealthTests.cs covers healing on exact deadline crossing, repeated ticks, clamping, dead-state guards, and live regeneration reconfiguration.
-    - Assets/Scripts/Editor/Tests/HealthBarAndArmorViewsTests.cs (immediate OnEnable gradient color initialization, color overrides, slider binding, and ArmorPlatesView layout/depletion).
-    - Assets/Scripts/Editor/Tests/ArmorPowerUpAndDamagePipelineTests.cs (ArmorService plate math and PlayerDamagedHandler priority pipeline).
+    - Assets/Scripts/Editor/Tests/HealthBarAndArmorViewsTests.cs (immediate OnEnable gradient color initialization across fill/icon/frame, fill-only shield color overrides, slider binding, and ArmorPlatesView/ArmorPlateItemView 3-socket validation and value updates).
+    - Assets/Scripts/Editor/Tests/ArmorPowerUpAndDamagePipelineTests.cs (ArmorService 40/40/40 plate math and PlayerDamagedHandler priority pipeline).
     - Assets/Scripts/Editor/Tests/HealthAssetsIntegrityTests.cs (prefab and ScriptableObject asset wiring validation).
-  - In Unity Play Mode, verify player death screen timing, enemy death VFX/audio completion, experience spawn, pooled enemy health reset, health bar updates, Bubble Shield color override, and Armor plate cascading layout and right-to-left depletion.
+  - In Unity Play Mode, verify player death screen timing, enemy death VFX/audio completion, experience spawn, pooled enemy health reset, white-to-yellow-to-red health bar updates across icon/frame/fill, Bubble Shield fill-only color override/expiry, and full Armor pickup, partial/multi-plate damage, and restart scenarios on the 3 fixed 40 HP sockets (full interactive pickup/damage/expiry/restart pass remains pending Play Mode verification).
 
 ## Integration Notes
 

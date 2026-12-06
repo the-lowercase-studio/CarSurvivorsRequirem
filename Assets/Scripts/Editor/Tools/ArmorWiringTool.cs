@@ -3,6 +3,7 @@ using Assets.Scripts.HealthSystem;
 using Assets.Scripts.Player;
 using Assets.Scripts.PowerUps.Armor;
 using Assets.Scripts.PowerUps.Config;
+using Assets.Scripts.PowerUps.Constants;
 using Assets.Scripts.PowerUps.Shield;
 using Assets.Scripts.ReflexDI;
 using Assets.Scripts.UI.DevConsole;
@@ -22,7 +23,7 @@ namespace Assets.Scripts.Editor.Tools
         [MenuItem("Tools/Armor/Wire Armor Power-Up")]
         public static void WireArmor()
         {
-            WireHealthBarCanvasPrefab();
+            ValidateHealthBarCanvasPrefab();
             WireRuinedBloodCityScene();
             AssetDatabase.SaveAssets();
             Debug.Log("Armor Power-Up wiring completed successfully.");
@@ -41,110 +42,63 @@ namespace Assets.Scripts.Editor.Tools
             EditorSceneManager.OpenScene(RUINED_BLOOD_CITY_SCENE_PATH);
         }
 
-        public static void WireHealthBarCanvasPrefab()
+        private static void ValidateHealthBarCanvasPrefab()
         {
-            GameObject root = PrefabUtility.LoadPrefabContents(HEALTH_BAR_CANVAS_PREFAB_PATH);
-            try
+            GameObject root = AssetDatabase.LoadAssetAtPath<GameObject>(HEALTH_BAR_CANVAS_PREFAB_PATH);
+            if (root == null ||
+                !root.TryGetComponent(out ArmorPlatesView armorPlatesView))
             {
-                ArmorPlatesView armorPlatesView = root.GetComponent<ArmorPlatesView>();
-                if (armorPlatesView == null)
-                {
-                    armorPlatesView = root.AddComponent<ArmorPlatesView>();
-                }
-
-                Transform sliderTransform = root.transform.Find("HealthBarSlider");
-                if (sliderTransform == null)
-                {
-                    throw new InvalidOperationException("HealthBarSlider child not found on HealthBarCanvas prefab.");
-                }
-
-                RectTransform sliderRect = sliderTransform.GetComponent<RectTransform>();
-                Transform bgFillTransform = sliderTransform.Find("Background/Fill");
-                Sprite baseSprite = null;
-                if (bgFillTransform != null)
-                {
-                    Image bgImage = bgFillTransform.GetComponent<Image>();
-                    if (bgImage != null)
-                    {
-                        baseSprite = bgImage.sprite;
-                    }
-                }
-
-                ArmorPlateItemView[] plateViews = new ArmorPlateItemView[3];
-                for (int i = 0; i < 3; i++)
-                {
-                    string plateName = $"ArmorPlate_{i + 1}";
-                    Transform plateTransform = root.transform.Find(plateName);
-                    GameObject plateGo;
-                    if (plateTransform == null)
-                    {
-                        plateGo = new GameObject(plateName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(ArmorPlateItemView));
-                        plateGo.transform.SetParent(root.transform, false);
-                    }
-                    else
-                    {
-                        plateGo = plateTransform.gameObject;
-                    }
-
-                    plateGo.layer = root.layer;
-
-                    Image bgImage = plateGo.GetComponent<Image>();
-                    bgImage.color = new Color(0f, 0f, 0f, 0.85f);
-                    bgImage.sprite = baseSprite;
-                    bgImage.type = Image.Type.Sliced;
-
-                    Transform fillTransform = plateGo.transform.Find("Fill");
-                    GameObject fillGo;
-                    if (fillTransform == null)
-                    {
-                        fillGo = new GameObject("Fill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-                        fillGo.transform.SetParent(plateGo.transform, false);
-                    }
-                    else
-                    {
-                        fillGo = fillTransform.gameObject;
-                    }
-
-                    fillGo.layer = root.layer;
-                    RectTransform fillRect = fillGo.GetComponent<RectTransform>();
-                    fillRect.anchorMin = Vector2.zero;
-                    fillRect.anchorMax = Vector2.one;
-                    fillRect.offsetMin = new Vector2(0.015f, 0.015f);
-                    fillRect.offsetMax = new Vector2(-0.015f, -0.015f);
-
-                    Image fillImage = fillGo.GetComponent<Image>();
-                    fillImage.color = new Color(0.05f, 0.15f, 0.6f, 1f);
-                    fillImage.sprite = baseSprite;
-                    fillImage.type = Image.Type.Filled;
-                    fillImage.fillMethod = Image.FillMethod.Horizontal;
-                    fillImage.fillOrigin = (int)Image.OriginHorizontal.Right;
-                    fillImage.fillAmount = 1f;
-
-                    ArmorPlateItemView plateItemView = plateGo.GetComponent<ArmorPlateItemView>();
-                    SerializedObject plateSo = new SerializedObject(plateItemView);
-                    plateSo.FindProperty("_backgroundImage").objectReferenceValue = bgImage;
-                    plateSo.FindProperty("_fillImage").objectReferenceValue = fillImage;
-                    plateSo.ApplyModifiedPropertiesWithoutUndo();
-
-                    plateViews[i] = plateItemView;
-                }
-
-                SerializedObject apvSo = new SerializedObject(armorPlatesView);
-                apvSo.FindProperty("_baseHealthBarRect").objectReferenceValue = sliderRect;
-                SerializedProperty plateViewsProp = apvSo.FindProperty("_plateViews");
-                plateViewsProp.arraySize = 3;
-                for (int i = 0; i < 3; i++)
-                {
-                    plateViewsProp.GetArrayElementAtIndex(i).objectReferenceValue = plateViews[i];
-                }
-
-                apvSo.ApplyModifiedPropertiesWithoutUndo();
-
-                PrefabUtility.SaveAsPrefabAsset(root, HEALTH_BAR_CANVAS_PREFAB_PATH);
+                throw new InvalidOperationException("The authored HealthBarCanvas prefab requires an ArmorPlatesView.");
             }
-            finally
+
+            HealthBar healthBar = root.GetComponentInChildren<HealthBar>(true);
+            if (healthBar == null)
             {
-                PrefabUtility.UnloadPrefabContents(root);
+                throw new InvalidOperationException("The authored HealthBarCanvas prefab requires a HealthBar.");
+            }
+
+            using SerializedObject serializedHealthBar = new SerializedObject(healthBar);
+            if (!HasSprite(serializedHealthBar, "_iconImage") || !HasSprite(serializedHealthBar, "_frameImage"))
+            {
+                throw new InvalidOperationException("The player health bar requires authored icon and frame tint targets.");
+            }
+
+            ValidateSliderFill(healthBar);
+            using SerializedObject serializedPlates = new SerializedObject(armorPlatesView);
+            SerializedProperty slots = serializedPlates.FindProperty("_plateViews");
+            if (slots.arraySize != ArmorConstants.MAX_ARMOR_LEVEL)
+            {
+                throw new InvalidOperationException("The player health bar requires three authored armor socket views.");
+            }
+
+            ArmorPlateItemView[] views = new ArmorPlateItemView[slots.arraySize];
+            for (int i = 0; i < views.Length; i++)
+            {
+                ArmorPlateItemView view = slots.GetArrayElementAtIndex(i).objectReferenceValue as ArmorPlateItemView;
+                if (view == null || Array.IndexOf(views, view) >= 0)
+                {
+                    throw new InvalidOperationException($"Armor socket {i + 1} requires a distinct view.");
+                }
+
+                views[i] = view;
+                ValidateSliderFill(view);
+            }
+        }
+
+        private static bool HasSprite(SerializedObject view, string fieldName)
+        {
+            return view.FindProperty(fieldName).objectReferenceValue is Image image && image.sprite != null;
+        }
+
+        private static void ValidateSliderFill(Component view)
+        {
+            using SerializedObject serializedView = new SerializedObject(view);
+            Image fill = serializedView.FindProperty("_fillImage").objectReferenceValue as Image;
+            if (!view.TryGetComponent(out Slider slider) || fill == null || fill.sprite == null ||
+                slider.fillRect != fill.rectTransform || fill.type != Image.Type.Filled ||
+                fill.fillMethod != Image.FillMethod.Horizontal)
+            {
+                throw new InvalidOperationException($"{view.name} requires a Slider wired to a horizontal fill sprite.");
             }
         }
 

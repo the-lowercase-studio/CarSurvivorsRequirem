@@ -36,7 +36,7 @@ Possible domain groups, subject to the current inventory:
 - Boot and DI: Assets/Scripts/ReflexDI/ and existing initialization/game-flow owners.
 - Player and navigation: Assets/Scripts/Player/ and Assets/Scripts/Navigation/.
 - Enemies, waves, and lifecycle: Assets/Scripts/Enemies/, Assets/Scripts/Waves/, Assets/Scripts/Spawners/, Assets/Scripts/Pooling/, Assets/Scripts/ObjectLifecycle/.
-- Skills and projectiles: Assets/Scripts/Skills/, Assets/Scripts/Projectiles/.
+- Skills and power-ups: Assets/Scripts/Skills/, Assets/Scripts/PowerUps/.
 - Health and feedback: Assets/Scripts/HealthSystem/, Assets/Scripts/StatusEffects/, Assets/Scripts/DamageNumbers/.
 - UI and settings: Assets/Scripts/UI/, Assets/Scripts/Settings/.
 - Remaining first-party infrastructure, audio, progression, and editor tools discovered in the requested scope.

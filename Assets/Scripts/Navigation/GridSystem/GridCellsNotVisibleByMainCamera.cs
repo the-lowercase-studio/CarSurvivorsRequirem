@@ -102,12 +102,35 @@ namespace Assets.Scripts.Navigation.GridSystem
             bool includeRemainingCandidates = false,
             IReadOnlyDictionary<Cell, int> reservedEnemySlots = null)
         {
-            if (count <= 0 || !TryGetPlayerChunkBounds(playerChunk, out RectInt chunkBounds))
+            List<Cell> cells = new List<Cell>();
+            FillRandomWalkableCellsOutsidePlayerChunk(
+                worldGrid, playerChunk, camera, count, outerSpawnBufferCells, maxEnemiesPerCell, cells, reservedEnemySlots);
+
+            int resultCount = includeRemainingCandidates ? cells.Count : Mathf.Min(count, cells.Count);
+            for (int i = 0; i < resultCount; i++)
             {
-                yield break;
+                yield return cells[i];
+            }
+        }
+
+        public static void FillRandomWalkableCellsOutsidePlayerChunk(
+            Grid worldGrid,
+            Grid playerChunk,
+            Camera camera,
+            int count,
+            int outerSpawnBufferCells,
+            int maxEnemiesPerCell,
+            List<Cell> cells,
+            IReadOnlyDictionary<Cell, int> reservedEnemySlots = null)
+        {
+            cells.Clear();
+            if (count <= 0 || worldGrid == null || worldGrid.Cells == null
+                || worldGrid.Width <= 0 || worldGrid.Height <= 0
+                || !TryGetPlayerChunkBounds(playerChunk, out RectInt chunkBounds))
+            {
+                return;
             }
 
-            List<Cell> cells = new List<Cell>();
             int maxBuffer = Mathf.Max(worldGrid.Width, worldGrid.Height);
             int currentBuffer = Mathf.Clamp(outerSpawnBufferCells, 0, maxBuffer);
             RectInt scannedBounds = chunkBounds;
@@ -132,12 +155,6 @@ namespace Assets.Scripts.Navigation.GridSystem
             }
 
             Shuffle(cells);
-
-            int resultCount = includeRemainingCandidates ? cells.Count : Mathf.Min(count, cells.Count);
-            for (int i = 0; i < resultCount; i++)
-            {
-                yield return cells[i];
-            }
         }
 
         public static void FillWalkableCells(
@@ -205,7 +222,7 @@ namespace Assets.Scripts.Navigation.GridSystem
         private static bool TryGetPlayerChunkBounds(Grid playerChunk, out RectInt bounds)
         {
             bounds = default;
-            if (playerChunk.Width == 0 || playerChunk.Height == 0)
+            if (playerChunk == null || playerChunk.Cells == null || playerChunk.Width <= 0 || playerChunk.Height <= 0)
             {
                 return false;
             }
