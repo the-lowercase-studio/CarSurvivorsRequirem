@@ -11,6 +11,8 @@ namespace Assets.Scripts.Enemies.Constants
         public const float MOVING_TO_POSITION_ACCURACY = 0.02f;
         public const float OBSTACLE_CHECK_RADIUS = 0.4f;
         public const float OBSTACLE_SAFETY_BUFFER = 0.1f;
+        public const int KNOCKBACK_RECOVERY_MAX_CELLS = 3;
+        public const float KNOCKBACK_RECOVERY_MAX_GROUND_HEIGHT_CHANGE = 0.5f;
         public const float DEFAULT_ACCELERATION_SPEED_MULTIPLIER = 4.0f;
         public const float MIN_VELOCITY_FOR_ROTATION_SQR = 0.001f;
         public const float WORLD_BOUNDARY_SAFETY_PADDING = 0.5f;
