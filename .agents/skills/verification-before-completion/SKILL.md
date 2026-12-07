@@ -7,7 +7,7 @@ description: "Use when: verifying that build, linter, or test commands were fres
 
 ## Car Survivors Test Authority Override
 
-Per AGENTS.md and GEMINI.md, automated test authoring and execution are **user-requested only** (except inside user-invoked `git-commit` / `.githooks/pre-commit`). Never use this skill to justify creating new tests or running Unity Test Runner after normal code changes. When the user did not request tests, run only compilation (`dotnet build ... -p:BuildProjectReferences=false`) and architecture/standards linting (`.agents/scripts/check-architecture.ps1`), and report automated tests explicitly as `Not run (not requested by user)`.
+Per AGENTS.md and its vendor overlays (CLAUDE.md, GEMINI.md), automated test authoring and execution are **user-requested only** (except inside user-invoked `git-commit` / `.githooks/pre-commit`). Never use this skill to justify creating new tests or running Unity Test Runner after normal code changes. When the user did not request tests, run only compilation (`dotnet build ... -p:BuildProjectReferences=false`) and architecture/standards linting (`.agents/scripts/check-architecture.ps1`), and report automated tests explicitly as `Not run (not requested by user)`.
 
 ## Overview
 

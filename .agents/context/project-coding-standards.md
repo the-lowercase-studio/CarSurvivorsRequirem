@@ -122,7 +122,7 @@ public event EventHandler OnEnemyTurnEnd;
 - Plans and summaries must be stored directly in the repository and never solely in external IDE/runtime directories.
 - File and directory paths in agent documentation must be written relative to the project root (e.g., `Assets/Scripts/Player/` or `Assets/Scripts/Audio/AudioClipConfig.cs`).
 - Paths must be written as plain text without markdown links and without backticks (e.g. `- Assets/Scripts/...`).
-- Reserved operational filenames keep their established uppercase or conventional names, including `AGENTS.md`, `GEMINI.md`, `README.md`, and `SKILL.md`.
+- Reserved operational filenames keep their established uppercase or conventional names, including `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `README.md`, and `SKILL.md`.
 - When renaming documentation, update all relative links and references in .agents/context/, .agents/skills/, and root agent entry-point files.
 
 ## 3) Member Ordering in Classes

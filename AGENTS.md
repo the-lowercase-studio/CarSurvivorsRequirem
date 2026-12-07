@@ -14,6 +14,7 @@ This is the vendor-neutral entry point for AI agents working in this repository.
 - Visual/audio content: `Assets/Animations/`, `Assets/Audio/`, `Assets/Materials/`, `Assets/Textures/`, `Assets/VFX/`, `Assets/Shaders/`.
 - Unity package versions: `Packages/manifest.json`.
 - Agent operational files: `.agents/`.
+- Vendor overlays (thin, point back to this guide and `.agents/`): `CLAUDE.md` and generated `.claude/skills/` stubs for Claude Code, `GEMINI.md` for Gemini/Antigravity, nested `agents/openai.yaml` skill descriptors for Codex.
 - User and human-facing documentation: `.user-docs/`.
 
 Generated and local Unity folders such as `Library/`, `Temp/`, `Logs/`, `UserSettings/`, and `ProfilerCaptures/` are not source-of-truth project files.
@@ -146,6 +147,8 @@ All repository-local skills have an optional Codex descriptor at .agents/skills/
 
 Treat these YAML files as optional UI/default-prompt metadata for compatible tools. The portable workflow source remains each skill's SKILL.md.
 
+Claude Code discovers skills only under .claude/skills/, so every skill also has a generated redirect stub at .claude/skills/<skill-name>/SKILL.md. Stubs copy name, description, and disable-model-invocation from the source SKILL.md and point back to it; user-only skills set `disable-model-invocation: true` in their source frontmatter. Never hand-edit stubs: edit the source and regenerate with `powershell -ExecutionPolicy Bypass -File .agents/scripts/sync-claude-skills.ps1`. Harness rule HARN007 fails on stub drift. Like the YAML descriptors, stubs grant no action authority.
+
 ## Implementation Lifecycle & In-Repo Storage Invariant
 
 For every non-trivial task, feature, or refactor, follow this two-phase repository documentation lifecycle:
@@ -174,7 +177,7 @@ For every non-trivial task, feature, or refactor, follow this two-phase reposito
 ## Work Workflow
 
 1. Identify the requested scope and the smallest relevant files.
-2. Read this guide, `GEMINI.md` (if running under Gemini/Antigravity), `.agents/README.md`, the relevant `.agents/context/*` file, and any triggered skill.
+2. Read this guide, your vendor overlay (`CLAUDE.md` under Claude Code, `GEMINI.md` under Gemini/Antigravity), `.agents/README.md`, the relevant `.agents/context/*` file, and any triggered skill.
    For game systems, read the relevant `.agents/context/game-systems/*-system.md` file.
 3. Create or update the implementation plan under `.agents/context/implementations/plans/` when planning non-trivial changes.
 4. Inspect source files before changing behavior or documenting concrete implementation details.
@@ -212,7 +215,7 @@ To enable the tracked git safety hooks locally on a fresh clone:
 git config core.hooksPath .githooks
 ```
 
-For documentation or agent-harness changes (AGENTS.md, GEMINI.md, or files under .agents/), run the harness health validator:
+For documentation or agent-harness changes (AGENTS.md, CLAUDE.md, GEMINI.md, files under .agents/, or .claude/skills/), run the harness health validator:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .agents/scripts/check-harness.ps1
@@ -233,6 +236,8 @@ A Unity Editor play-mode check is still required for scene wiring, prefab refere
 - Do not prefix filenames for implementation plans, summaries, or brainstorm briefs with dates; specify the date inside the file content instead.
 - Write file and directory paths in agent documentation relative to the project root as plain text, without markdown links or backticks (e.g. `- Assets/Scripts/...`).
 - When adding a new specialist domain, add or update the matching skill or agent file under `.agents/`.
+- When adding, renaming, or changing the frontmatter of a skill, keep every vendor surface in step: the Codex descriptor (`agents/openai.yaml`), the Agent Skills list above, and the Claude Code stubs (rerun `.agents/scripts/sync-claude-skills.ps1`).
+- Keep vendor overlays (`CLAUDE.md`, `GEMINI.md`) limited to vendor-specific behavior; shared rules belong in this guide or `.agents/`.
 - Keep skill descriptions explicit with `Use when:` trigger language.
 - Update cross-references when docs move or filenames change.
 - Maintain all agent operational files, plans, summaries, and skill templates in English.

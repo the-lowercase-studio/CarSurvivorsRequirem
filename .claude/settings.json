@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "plansDirectory": ".agents/context/tmp/claude-plans",
+  "permissions": {
+    "allow": [
+      "Bash(dotnet build *)",
+      "PowerShell(dotnet build *)",
+      "Bash(git status *)",
+      "PowerShell(git status *)",
+      "Bash(git diff *)",
+      "PowerShell(git diff *)",
+      "Bash(git log *)",
+      "PowerShell(git log *)",
+      "Bash(powershell -ExecutionPolicy Bypass -File .agents/scripts/check-architecture.ps1 *)",
+      "PowerShell(powershell -ExecutionPolicy Bypass -File .agents/scripts/check-architecture.ps1 *)",
+      "Bash(powershell -ExecutionPolicy Bypass -File .agents/scripts/check-harness.ps1 *)",
+      "PowerShell(powershell -ExecutionPolicy Bypass -File .agents/scripts/check-harness.ps1 *)",
+      "Bash(powershell -ExecutionPolicy Bypass -File .agents/scripts/sync-claude-skills.ps1 -Check)",
+      "PowerShell(powershell -ExecutionPolicy Bypass -File .agents/scripts/sync-claude-skills.ps1 -Check)",
+      "Bash(powershell -ExecutionPolicy Bypass -File .agents/scripts/verify-change.ps1 -SkipTests *)",
+      "PowerShell(powershell -ExecutionPolicy Bypass -File .agents/scripts/verify-change.ps1 -SkipTests *)"
+    ]
+  }
+}

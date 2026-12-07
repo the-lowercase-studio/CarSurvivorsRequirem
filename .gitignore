@@ -103,6 +103,10 @@ Thumbs.db
 /.agents/context/tmp/*
 !/.agents/context/tmp/.gitkeep
 
+# Claude Code per-developer settings and session worktrees (shared .claude/settings.json and .claude/skills/ stay tracked)
+/.claude/settings.local.json
+/.claude/worktrees/
+
 # Local user-only pre-commit visual evidence screenshots
 /.user-docs/evidences/*
 !/.user-docs/evidences/.gitkeep

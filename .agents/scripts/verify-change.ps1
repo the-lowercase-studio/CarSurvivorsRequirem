@@ -275,12 +275,14 @@ foreach ($item in $scopeItems) {
 # Run agent harness health check when operational docs or skills are in scope
 $harnessScoped = @($scopeItems | Where-Object {
     $_.Path -ieq "AGENTS.md" -or
+    $_.Path -ieq "CLAUDE.md" -or
     $_.Path -ieq "GEMINI.md" -or
     $_.Path -ieq ".agents/README.md" -or
     $_.Path -match "^\.agents/context/[^/]+\.md$" -or
     $_.Path -match "^\.agents/context/adr/[^/]+\.md$" -or
     $_.Path -match "^\.agents/context/game-systems/[^/]+\.md$" -or
-    $_.Path -match "^\.agents/skills/"
+    $_.Path -match "^\.agents/skills/" -or
+    $_.Path -match "^\.claude/skills/"
 } | ForEach-Object { $_.Path })
 
 $checkHarnessPath = Join-Path $repoRoot ".agents\scripts\check-harness.ps1"

@@ -13,24 +13,25 @@ This folder is the vendor-neutral operational source of truth for agent customiz
 - context/implementations/summaries/: implementation summaries.
 - context/implementations/templates/: standard plan and summary markdown templates.
 - context/tmp/: designated workspace folder for temporary files, scratch scripts, prompt roadmaps, multi-agent handoff files, and local gitignored harness telemetry/friction ledgers (harness-events.jsonl, harness-friction.jsonl).
-- scripts/: deterministic PowerShell validation scripts (verify-change.ps1, check-architecture.ps1, check-harness.ps1).
+- scripts/: deterministic PowerShell validation scripts (verify-change.ps1, check-architecture.ps1, check-harness.ps1) and the Claude Code skill stub generator (sync-claude-skills.ps1).
 - skills/: reusable multi-step workflows with templates and optional nested vendor descriptors.
 
 ## Discovery Order
 
-1. Root AGENTS.md (and GEMINI.md when running under Gemini/Antigravity)
+1. Root AGENTS.md (plus the vendor overlay: CLAUDE.md under Claude Code, GEMINI.md under Gemini/Antigravity)
 2. .agents/README.md
 3. .agents/context/
 4. .agents/context/adr/ for architecture decision records
 5. .agents/context/game-systems/ for relevant system documentation
 6. .agents/context/brainstorming-summaries/ for completed brainstorm summaries
 7. .agents/skills/
-8. Optional vendor-specific descriptors nested under skills.
+8. Optional vendor-specific descriptors nested under skills (Codex agents/openai.yaml) and generated Claude Code stubs in .claude/skills/.
 
 ## Source of Truth Policy
 
 - Edit agent operational files in .agents first.
 - .github content is compatibility-only and should point to .agents.
+- .claude/ content is compatibility-only: .claude/skills/ stubs are generated from .agents/skills/ by .agents/scripts/sync-claude-skills.ps1 (never hand-edited), and .claude/settings.json holds only shared Claude Code tool settings.
 - Keep long-form architecture and coding guidance in .agents/context/.
 - Keep game-system documentation in .agents/context/game-systems/.
 - Keep brainstorming session summaries in .agents/context/brainstorming-summaries/.

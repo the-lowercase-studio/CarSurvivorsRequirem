@@ -1,6 +1,7 @@
 ---
 name: git-commit
 description: "Use when: the user explicitly invokes git-commit to validate and commit scoped changes with full technical, architectural, logical, and system-docs sync verification. Never run autonomously."
+disable-model-invocation: true
 ---
 
 # Git Commit (Validated Safe Commit Workflow)
