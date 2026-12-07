@@ -17,6 +17,7 @@ Use this skill to run a human-gated retrospective on the Car Survivors agent har
 ## Required Sources
 
 - AGENTS.md
+- CLAUDE.md
 - GEMINI.md
 - .agents/README.md
 - .agents/context/adr/ADR-006-self-improving-agent-harness.md
@@ -28,7 +29,7 @@ Use this skill to run a human-gated retrospective on the Car Survivors agent har
 ## Three-Zone Safety Model
 
 1. **Zone A - Protected Evaluators and Governance (No Autonomous Weakening)**:
-   - .agents/scripts/verify-change.ps1 (existing gate pass/fail criteria), .githooks/pre-commit, .githooks/commit-msg, .github/workflows/ci.yml, and Test Authoring / Security policies in AGENTS.md and GEMINI.md.
+   - .agents/scripts/verify-change.ps1 (existing gate pass/fail criteria), .githooks/pre-commit, .githooks/commit-msg, .github/workflows/ci.yml, and Test Authoring / Security policies in AGENTS.md, CLAUDE.md, and GEMINI.md.
    - Never weaken, bypass, or delete an existing verification gate or safety rule to make failures disappear. Only strictly additive checks or evidence-backed false-positive bug fixes may be proposed, with explicit user review of the exact diff.
 2. **Zone B - Evolvable Harness Layer (Proposal -> User Approval -> Apply -> Verify)**:
    - .agents/scripts/check-architecture.ps1, .agents/scripts/check-harness.ps1, .agents/skills/, .agents/context/game-systems/, and .agents/context/.
@@ -71,7 +72,7 @@ For every recurring failure pattern (2+ occurrences, high-impact incident, or ve
 
 4. **Apply Approved Patches**:
    - Edit only the user-approved targets.
-   - Enforce repository invariants: English-only content, plain-text relative paths (no markdown links or backticks on repo paths in operational docs), and valid YAML frontmatter / Codex descriptors for skills.
+   - Enforce repository invariants: English-only content, plain-text relative paths (no markdown links or backticks on repo paths in operational docs), and valid YAML frontmatter / Codex descriptors for skills, and regenerated Claude Code stubs (.agents/scripts/sync-claude-skills.ps1) after any skill frontmatter change.
 
 5. **Validate Harness Integrity**:
    - Run:

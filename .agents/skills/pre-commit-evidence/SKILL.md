@@ -1,6 +1,7 @@
 ---
 name: pre-commit-evidence
 description: "Use when: the user explicitly invokes pre-commit-evidence to capture visual Unity Game View or Scene View proof images in .user-docs/evidences/ for the changes intended for the next commit, after verifying whether visual evidence is actually possible. Never commits code."
+disable-model-invocation: true
 ---
 
 # Pre-Commit Evidence (Visual Proof Generator)

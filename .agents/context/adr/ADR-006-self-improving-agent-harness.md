@@ -23,11 +23,11 @@ We adopt a **Human-Gated Self-Improving Agent Harness** governed by five archite
    - JSONL (one compact JSON object per line) is used for atomic append-only writes, nested array support, native PowerShell 5.1 parsing, and trivial tail-based rotation.
 
 2. **Deterministic Harness Health Gate (.agents/scripts/check-harness.ps1)**:
-   - Operational docs and skills are statically validated against six rules (`HARN001` dead paths, `HARN002` skill frontmatter/triggers, `HARN003` Codex descriptor parity, `HARN004` AGENTS.md registry parity, `HARN005` anti-bloat line budgets, `HARN006` game-system plain-text path formatting).
-   - .agents/scripts/verify-change.ps1 Gate 2 invokes .agents/scripts/check-harness.ps1 automatically whenever AGENTS.md, GEMINI.md, or eligible operational files under .agents/ are in scope, incurring zero overhead on C#-only changes.
+   - Operational docs and skills are statically validated against seven rules (`HARN001` dead paths, `HARN002` skill frontmatter/triggers, `HARN003` Codex descriptor parity, `HARN004` AGENTS.md registry parity, `HARN005` anti-bloat line budgets, `HARN006` game-system plain-text path formatting, `HARN007` Claude Code skill stub parity).
+   - .agents/scripts/verify-change.ps1 Gate 2 invokes .agents/scripts/check-harness.ps1 automatically whenever AGENTS.md, CLAUDE.md, GEMINI.md, eligible operational files under .agents/, or .claude/skills/ stubs are in scope, incurring zero overhead on C#-only changes.
 
 3. **Three-Zone Safety Boundary (Anti-Evaluator-Tampering)**:
-   - **Zone A (Protected Evaluators and Policies)**: .agents/scripts/verify-change.ps1 gate criteria, .githooks/pre-commit, .githooks/commit-msg, .github/workflows/ci.yml, and test/security guardrails in AGENTS.md and GEMINI.md. Agents must never autonomously weaken or bypass Zone A checks.
+   - **Zone A (Protected Evaluators and Policies)**: .agents/scripts/verify-change.ps1 gate criteria, .githooks/pre-commit, .githooks/commit-msg, .github/workflows/ci.yml, and test/security guardrails in AGENTS.md, CLAUDE.md, and GEMINI.md. Agents must never autonomously weaken or bypass Zone A checks.
    - **Zone B (Evolvable Harness Layer)**: .agents/scripts/check-architecture.ps1, .agents/scripts/check-harness.ps1, .agents/skills/, and .agents/context/. Modified through explicit user-approved proposals followed by validation.
    - **Zone C (Local Telemetry Ledgers)**: .agents/context/tmp/harness-events.jsonl and .agents/context/tmp/harness-friction.jsonl (gitignored).
 
@@ -49,3 +49,7 @@ We adopt a **Human-Gated Self-Improving Agent Harness** governed by five archite
 ### Negative / Trade-offs
 - Local JSONL ledgers in .agents/context/tmp/ are per-machine and do not automatically sync across clones.
 - Script-based validation is used for the MVP; adding complex custom regex rules to .agents/scripts/check-architecture.ps1 in the future may warrant introducing a Pester unit-test suite to guard against regex regressions.
+
+## Amendments
+
+- 2026-12-07: Claude Code support added as a third vendor overlay alongside Gemini/Antigravity (GEMINI.md) and Codex (agents/openai.yaml). CLAUDE.md joins the root governance files and Zone A test guardrails; .agents/scripts/sync-claude-skills.ps1 generates .claude/skills/ redirect stubs, and the new HARN007 rule enforces stub parity. The vendor-neutral source of truth (AGENTS.md and .agents/) is unchanged.
